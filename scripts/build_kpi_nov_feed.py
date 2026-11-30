@@ -99,7 +99,9 @@ def main():
     for r in kpi['dses']:
         by_name[norm(r['n'])].append(r)
     dup_names = sorted(n for n, v in by_name.items() if len(v) > 1)
-    pid_of_name = {n: v[0]['pid'] for n, v in by_name.items() if len(v) == 1 and v[0].get('pid')}
+    # A DSE without a visits person id (no PJP check-in yet, e.g. RAJA MANGKU ALAM YANDO PASONI) is still ONE person by name: its GA is attributed
+    # (30 Nov 2026: 592 GA were dropped by the old "has a pid" condition); visits stay empty for it because vis_by_pid.get(None) is None.
+    pid_of_name = {n: v[0].get('pid') for n, v in by_name.items() if len(v) == 1}
 
     # targets (GA per brand) by DSE name
     tga = {}
