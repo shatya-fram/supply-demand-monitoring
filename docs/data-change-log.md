@@ -2,6 +2,9 @@
 
 One entry per data refresh: what arrived in `raw/`, what changed in the feeds, what to watch. Newest first. Method details live in `docs/assessments/`; run the refresh with `python3 scripts/daily_update.py`.
 
+## 1 Des 2026 · Sell-In, Demand, PJP dan ENDBAL sampai 30 Nov (penutup November); GA tetap D29
+- MOBII, MOBO, SALMO (cut D30), visit PJP 30 Nov dan snapshot ENDBAL 30 Nov (211.338 baris, 28.928 outlet). Belum ada file Desember, jadi belum ada roll bulan dan November belum dibekukan. Tidak ada file GA, Catalogue atau Targets baru; rantai GA, KRO, Stock, target program, KPI November, flag non-PJP dan period history dibangun ulang. Semua audit lulus (peringatan: de-dup SP 36,8%, UAR 107,1% untuk 1 DSE). Detail: `docs/assessments/daily_update_2026-12-01.md`.
+
 ## 30 Nov 2026 · Sell-In, Demand, PJP dan ENDBAL sampai 29 Nov; GA tetap D24
 - MOBII, MOBO, SALMO (cut D29), visit PJP 27-29 Nov dan snapshot ENDBAL 29 Nov (211.278 baris, 28.928 outlet). Tidak ada file GA, Catalogue atau Targets baru; rantai GA, KRO, Stock, target program, KPI November, flag non-PJP dan period history dibangun ulang. Semua audit lulus (peringatan: de-dup SP 37,0%, UAR 107,1% untuk 1 DSE). Detail: `docs/assessments/daily_update_2026-11-30.md`. Siang: file GA baru (30 Nov 04:44, D1-D29) dibaca, feed GA, GA site, KRO, Stock, KPI November dan period history dibangun ulang; GA dipotong di D29. Perbaikan `build_kpi_nov_feed.py`: GA DSE tanpa person id (RAJA MANGKU ALAM YANDO PASONI, 592 GA) kini ikut diatribusikan.
 
