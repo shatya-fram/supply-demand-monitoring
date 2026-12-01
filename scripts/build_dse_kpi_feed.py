@@ -37,6 +37,14 @@ TEMPLATE = os.path.join(ROOT, 'data', 'catalogues', 'dse_kpi_targets_template.cs
 OUT_JS = os.path.join(ROOT, 'website', 'data', 'dse_kpi_feed.js')
 OUT_JSON = os.path.join(ROOT, 'data', 'processed', 'dse_kpi_feed.json')
 
+DEMAND = os.path.join(ROOT, 'website', 'data', 'demand_feed.js')
+# OSA saldo basis (owner, 27 Nov 2026; docs/assessments/dse_productivity_validation_cn_nov26.md): the saldo of OSA is the Saldo Mobo (MOBO_SALMO) that reaches the
+# DSE's outlets from every source (DSE transfer, admin, Anna, ...), as in the KPI workbook column "SALMO INCL. ADMIN dan ANNA", not only the MOBII transfer of the DSE.
+# Optional cap per outlet and month (OSA_SALDO_CAP_RP; None = no cap, owner decision 27 Nov 2026); capped outlets would be listed in metadata.osa_saldo.
+# Outlets above Rp 150 Jt are listed in metadata.osa_saldo.large_outlets for information.
+OSA_SALDO_CAP_RP = None          # owner 27 Nov 2026: no cap (as the KPI workbook); set a number of Rp to cap per outlet and month again
+_CAP = OSA_SALDO_CAP_RP if OSA_SALDO_CAP_RP else float('inf')
+
 RURAL_BRANCHES = {'KARAWANG', 'KAB BEKASI'}      # rule used until the owner supplies a class per DSE
 
 POLICY = {
@@ -81,6 +89,20 @@ def load_visits():
 
 def num(v):
     return v if isinstance(v, (int, float)) else 0
+
+
+def load_salmo():
+    """Saldo Mobo MTD per master outlet key (demand feed c.SAL[1]); None if the demand feed is missing."""
+    if not os.path.exists(DEMAND):
+        return None
+    src = open(DEMAND, encoding='utf-8').read()
+    d = json.JSONDecoder().raw_decode(src[src.index('=') + 1:].lstrip())[0]
+    out = {}
+    for o in d['outlets']:
+        c = (o.get('c') or {}).get('SAL')
+        if o.get('tier') == 'M' and c and num(c[1]) > 0:
+            out[o['k']] = num(c[1])
+    return out, (d.get('metadata') or {}).get('cut_day')
 
 
 def main():
@@ -178,6 +200,9 @@ def main():
     acc = defaultdict(lambda: {'spb': {'IM3': [0] * 6, '3ID': [0] * 6, 'NB': [0] * 6}, 'saldo_mtd': 0, 'saldo_lmtd': 0, 'sp_pcs': 0, 'sp_amt': 0, 'sp_lpcs': 0, 'sp_uar5': 0, 'sp_uar5_ns': 0, 'sp_out': 0, 'sp3_pcs': 0, 'sp3_lpcs': 0, 'sp3_sep': 0, 'sp3_out': 0, 'sp0_pcs': 0, 'spx_pcs': 0, 'spi_pcs': 0, 'spi_amt': 0, 'spi_out': 0, 'spi_lpcs': 0, 'spi_sep': 0,
                                 'osa_amt': 0, 'osa_all': 0, 'sep_all': 0, 'osa_out': 0, 'sep_saldo': 0, 'sep_osa_amt': 0, 'sep_osa_out': 0, 'sp_sep_pcs': 0, 'outlets_seen': 0})
     qmin = POLICY['osa']['qualify_min_rp']
+    _ls = load_salmo()
+    SAL, SAL_CUT = _ls if _ls else ({}, None)
+    sal_seen = set(); sal_capped = []
     unmatched = 0
     for o in pj['outlets']:
         if o.get('tier') == 'A':
@@ -193,10 +218,18 @@ def main():
         a = acc[k]
         a['outlets_seen'] += 1
         sal_m, sal_l, sal_f = g('SALMO', 1), g('SALMO', 3), g('SALMO', 5)
+        sal_mobii = sal_m                                       # MOBII transfer of the DSE (memo; saldo_mtd)
+        if SAL:                                                 # OSA saldo = Saldo Mobo from every source, capped per outlet
+            _raw = SAL.get(o.get('k'), 0)
+            sal_seen.add(o.get('k'))
+            sal_m = max(min(_raw, _CAP), min(sal_mobii, _CAP))
+            a['saldo_mobo'] = a.get('saldo_mobo', 0) + _raw
+            if _raw > 150_000_000:
+                sal_capped.append((o.get('k'), k, _raw))
         sp_q, sp_v, sp_lq, sp_fq = g('SP', 0), g('SP', 1), g('SP', 2), g('SP', 4)
         vc_m = g('VCF', 1) + g('VCB', 1)
         vc_f = g('VCF', 5) + g('VCB', 5)
-        a['saldo_mtd'] += sal_m; a['saldo_lmtd'] += sal_l; a['sep_saldo'] += sal_f
+        a['saldo_mtd'] += sal_mobii; a['saldo_lmtd'] += sal_l; a['sep_saldo'] += sal_f
         a['sp_pcs'] += sp_q; a['sp_amt'] += sp_v; a['sp_lpcs'] += sp_lq; a['sp_sep_pcs'] += sp_fq
         if sp_q > 0:
             a['sp_out'] += 1
@@ -238,6 +271,23 @@ def main():
         if tot_f >= qmin:                             # same rule on September full month: proxy target
             a['sep_osa_out'] += 1
             a['sep_osa_amt'] += tot_f
+
+    # master outlets with Saldo Mobo but no MOBII row at all (not in the penjualan feed): they still count for OSA (saldo only, capped)
+    sal_only = 0
+    for _ok, _raw in SAL.items():
+        if _ok in sal_seen:
+            continue
+        _k = outlet_dse.get(_ok)
+        if _k not in roster:
+            continue
+        a = acc[_k]; _v = min(_raw, _CAP)
+        a['saldo_mobo'] = a.get('saldo_mobo', 0) + _raw
+        a['osa_all'] += _v
+        if _v >= qmin:
+            a['osa_out'] += 1; a['osa_amt'] += _v
+        if _raw > 150_000_000:
+            sal_capped.append((_ok, _k, _raw))
+        sal_only += 1
 
     # ---- visits per person -> master DSE (by normalised name, else by login code)
     vis = {}
@@ -328,7 +378,7 @@ def main():
             osa_tgt = t['osa'][2]; tgt_src = 'official'
         rows.append({
             'n': re.sub(r'\.0$', '', str(e['name']).strip()), 'k': k, 'br': br, 'mc': mc, 'dso': e['dso'], 'hoa': e['hoa'], 'cls': cls, 'assigned': e['assigned'],
-            'saldo_mtd': round(a['saldo_mtd']), 'saldo_lmtd': round(a['saldo_lmtd']), 'osa_amt': round(a['osa_amt']), 'osa_all': round(a['osa_all']), 'osa_out': a['osa_out'],
+            'saldo_mtd': round(a['saldo_mtd']), 'saldo_mobo': round(a.get('saldo_mobo', 0)), 'saldo_lmtd': round(a['saldo_lmtd']), 'osa_amt': round(a['osa_amt']), 'osa_all': round(a['osa_all']), 'osa_out': a['osa_out'],
             'osa_tgt': round(osa_tgt), 'osa_tgt_all': round(a['sep_all']), 'osa_tgt_src': tgt_src,
             'sp_tgt': t['sp'][2] if t else None, 'sp_tgt_im3': t['sp'][0] if t else None, 'sp_tgt_3id': t['sp'][1] if t else None, 'osa_tgt_im3': t['osa'][0] if t else None, 'osa_tgt_3id': t['osa'][1] if t else None,
             'sp_pcs': round(a['sp_pcs']), 'sp_amt': round(a['sp_amt']), 'sp_lpcs': round(a['sp_lpcs']), 'sp_sep': round(a['sp_sep_pcs']),
@@ -339,6 +389,10 @@ def main():
 
     feed = {
         'metadata': {
+            'osa_saldo': {'basis': 'Saldo Mobo (MOBO_SALMO) per master outlet of the DSE, all sources incl. admin / Anna; capped per outlet only when cap_rp is set', 'cap_rp': OSA_SALDO_CAP_RP, 'demand_cut_day': SAL_CUT,
+                          'available': bool(SAL), 'saldo_mobo_total': round(sum(r['saldo_mobo'] for r in rows)), 'saldo_mobii_total': round(sum(r['saldo_mtd'] for r in rows)),
+                          'outlets_without_mobii_row': sal_only,
+                          'large_outlets_over_150jt': [{'outlet': a_[0], 'dse': a_[1], 'saldo_mobo': round(a_[2])} for a_ in sorted(sal_capped, key=lambda x: -x[2])]},
             'generated_at': datetime.now().isoformat(timespec='seconds'),
             'period': 'MTD %s %s' % (['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][int(str(M['cut'])[5:7]) - 1], str(M['cut'])[:4]), 'cut_day': M['cut_day'], 'cut': M['cut'], 'month_days': M.get('mtd_month_days', 31),
             'visits_cut_day': len((vf.get('metadata') or {}).get('days') or []), 'visits_cut': ((vf.get('metadata') or {}).get('period_end')),
@@ -347,7 +401,7 @@ def main():
                 'sellin': 'data/processed/penjualan_feed.json (DAILY_DATA_MOBII)', 'visits': 'website/data/dse_visits_feed.js',
                 'master': 'website/data/territory_feed.json', 'targets': ('official: data/processed/target_feed.json (Target DSE Hybrid FINAL REBALANCING), %d DSEs' % len(tgt)) if tgt else ('file' if given else 'proxy: September actual per DSE (no data/catalogues/dse_kpi_targets.csv)')},
             'rules': {
-                'osa_amount': 'value (Rp) of SP + voucher (isi and blank) + saldo Mobo sell-in to DSE-mapped outlets whose combined value reaches Rp 300K in the period (GAPLOK OSA productivity rule); toggle: all outlets',
+                'osa_amount': 'value (Rp) of SP + voucher (isi and blank) + Saldo Mobo (MOBO_SALMO, every source, capped per outlet; MOBII transfer when the demand feed is missing) of DSE-mapped outlets whose combined value reaches Rp 300K in the period (GAPLOK OSA productivity rule); toggle: all outlets',
                 'osa_target': 'official individual OSA target (IOH = IM3 + 3ID, rebalanced) from the target workbook; proxy = September full month only where a DSE has no official target',
                 'sp_target': 'official Sell-In SP target in pcs per DSE (rebalanced), prorated MTD in the app',
                 'sp3_pcs': 'SP 3GB pcs sold in to DSE-mapped outlets = the SP KPI (SP Data Sell-In) together with spi_pcs (September baseline on the same basis: sp3_lpcs + spi_lpcs for LMTD, sp3_sep + spi_sep for the full month); SP Zero / 3ID KPK and empty-card bundles / FWA are in sp0_pcs and are not counted, other SP in spx_pcs', 'sp_pcs': 'SP pcs sold in (all brands, all SP products, memo) to DSE-mapped outlets; SP injection (digital, MOBO) is in spi_pcs / spi_amt / spi_out, MTD only; the app adds it to SP achievement (switch on by default)',
