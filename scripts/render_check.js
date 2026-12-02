@@ -488,15 +488,18 @@ state.kec = fm.micro_cluster; state.branch = fm.branch; for (const tb of ['ringk
   // a branch is the sum of its MCs
   { const b = brs[0], ks = mcs.filter(k => H0.metadata.mc_area[k] === b), C = PR.monthsFor(H0, 'si.SP.q').slice(-1)[0], a = PR.dailyArr(H0, C, 'si.SP.q', 'BR:' + b).reduce((x, y) => x + (y || 0), 0), s2 = ks.reduce((x, k) => x + PR.dailyArr(H0, C, 'si.SP.q', k).reduce((u, v) => u + (v || 0), 0), 0);
     if (Math.abs(a - s2) > 0.5) { console.log('✗ periods: branch ' + b + ' ' + a + ' != sum of MCs ' + s2); failures++; } }
-  // simulated November: cut 2, 30-day month after a 31-day month; LMTD = Oct 1-2, FM Oct 31 days, FM Sep from the daily series
-  { const sim = JSON.parse(JSON.stringify(H0)), oct = sim.months['2026-10'], nov = { days: 30, groups: {}, series: {}, totals: {} };
-    for (const g of Object.keys(oct.groups)) nov.groups[g] = { cut: 2, source: 'simulasi', updated: '2026-11-03' };
-    for (const mid of Object.keys(oct.series)) { nov.series[mid] = {}; for (const sc of Object.keys(oct.series[mid])) { const a = oct.series[mid][sc]; nov.series[mid][sc] = [a[0] == null ? null : a[0] * 1.1, a[1] == null ? null : a[1] * 1.1].concat(new Array(28).fill(null)); } }
-    sim.months['2026-11'] = nov; global.window.PERIOD_HISTORY = sim;
-    for (const mid of PR.metricsInStore(sim)) for (const sc of ['ALL', mcs[0]]) { state.prMetric = mid; state.prScope = sc; state.prMonth = ''; state.prView = 'daily'; check('periods/sim-nov/' + mid + '/' + sc, VIEWS.mb_periods); }
+  // simulated next month: the month after the latest real month, cut 2; LMTD = latest month 1-2, FM = latest month, FM before = month before it (follows the roll, no hard-coded month)
+  { const sim = JSON.parse(JSON.stringify(H0)), keys = Object.keys(H0.months).sort(), lk = keys[keys.length - 1], pk = keys[keys.length - 2], base = sim.months[lk];
+    const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], nm = k => MN[parseInt(k.slice(5), 10) - 1];
+    let ny = parseInt(lk.slice(0, 4), 10), nmn = parseInt(lk.slice(5), 10) + 1; if (nmn > 12) { nmn = 1; ny++; } const nk = ny + '-' + String(nmn).padStart(2, '0');
+    const nxt = { days: 30, groups: {}, series: {}, totals: {} };
+    for (const g of Object.keys(base.groups)) nxt.groups[g] = { cut: 2, source: 'simulasi', updated: '2027-01-03' };
+    for (const mid of Object.keys(base.series)) { nxt.series[mid] = {}; for (const sc of Object.keys(base.series[mid])) { const a = base.series[mid][sc]; nxt.series[mid][sc] = [a[0] == null ? null : a[0] * 1.1, a[1] == null ? null : a[1] * 1.1].concat(new Array(28).fill(null)); } }
+    sim.months[nk] = nxt; global.window.PERIOD_HISTORY = sim;
+    for (const mid of PR.metricsInStore(sim)) for (const sc of ['ALL', mcs[0]]) { state.prMetric = mid; state.prScope = sc; state.prMonth = ''; state.prView = 'daily'; check('periods/sim-next/' + mid + '/' + sc, VIEWS.mb_periods); }
     state.prMetric = 'si.SP.q'; state.prScope = 'ALL'; state.prMonth = ''; const html = VIEWS.mb_periods(), txt = html.replace(/<[^>]+>/g, ' ');
-    for (const w of ['MTD Nov', 'LMTD Okt', 'Full Month Okt', 'Full Month Sep']) if (txt.toLowerCase().indexOf(w.toLowerCase()) < 0) { console.log('✗ periods sim-nov: missing "' + w + '"'); failures++; }
-    const o2 = oct.series['si.SP.q'].ALL.slice(0, 2).reduce((a, b) => a + b, 0); if (txt.indexOf(fm(o2)) < 0) { console.log('✗ periods sim-nov: LMTD Oct 1-2 (' + fm(o2) + ') not shown'); failures++; }
+    for (const w of ['MTD ' + nm(nk), 'LMTD ' + nm(lk), 'Full Month ' + nm(lk), 'Full Month ' + nm(pk)]) if (txt.toLowerCase().indexOf(w.toLowerCase()) < 0) { console.log('✗ periods sim-next: missing "' + w + '"'); failures++; }
+    const o2 = base.series['si.SP.q'].ALL.slice(0, 2).reduce((a, b) => a + b, 0); if (txt.indexOf(fm(o2)) < 0) { console.log('✗ periods sim-next: LMTD ' + nm(lk) + ' 1-2 (' + fm(o2) + ') not shown'); failures++; }
     global.window.PERIOD_HISTORY = H0; }
   state.prMetric = ''; state.prScope = ''; state.prMonth = ''; state.prView = ''; }
 // Profil Outlet (mb_outlet): search by name / id, then the profile of master, hybrid and non-master outlets; the shown MTD figures equal the feeds

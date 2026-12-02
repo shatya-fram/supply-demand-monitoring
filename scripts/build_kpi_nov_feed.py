@@ -115,13 +115,18 @@ def main():
         if n and n != 'UNASSIGNED':
             mapped[n].add(o['outlet_key'])
 
-    cut = ga['metadata']['cut_day']
+    # GA of another month than the KPI month (December running, GA file of December not yet delivered, owner 3 Dec 2026): GA actual is n/a, never the
+    # November GA against the December target and never 0. The November policy and targets are carried forward for December (owner, 3 Dec 2026).
+    kpi_month = (kpi['metadata'].get('cut') or '')[:7] or '2026-11'
+    ga_month = ((ga['metadata'].get('months') or {}).get('cur')) or kpi_month
+    ga_ok = ga_month == kpi_month
+    cut = ga['metadata']['cut_day'] if ga_ok else 0
     # GA per DSE: brand totals and per physical outlet (combined brands)
     ga_b = defaultdict(lambda: {'IM3': 0, '3ID': 0})
     ga_o = defaultdict(lambda: defaultdict(int))
     ga_mc = defaultdict(lambda: {'IM3': 0, '3ID': 0})
     unmatched_ga = 0
-    for r in ga['outlets']:
+    for r in (ga['outlets'] if ga_ok else []):
         o = r.get('o') or []
         q = sum(o[i + 1] for i in range(0, len(o) - 1, 2))
         if q <= 0:
@@ -176,7 +181,7 @@ def main():
         out[pid] = {
             'pid': pid, 'hy': 1 if hybrid else 0,
             'ga_t': t['ga'] if t else None,
-            'ga': [round(gb['IM3'], 0), round(gb['3ID'], 0)] if unique else None,   # a name shared by two people: GA cannot be attributed
+            'ga': [round(gb['IM3'], 0), round(gb['3ID'], 0)] if (unique and ga_ok) else None,   # a name shared by two people: GA cannot be attributed
             'map_n': len(mset) if unique else None,
             'vis_u': vis_u if unique else None, 'ec_u': eff_u if unique else None,
             'gslab': slab, 'gelig': elig, 'gout': len(per),
@@ -185,23 +190,23 @@ def main():
     # GA per MC and brand: outlet tagging and activation site
     mcs = []
     site_mc = {m['mc']: m for m in site['mc']}
-    all_mc = sorted(set(ga_mc) | set(site_mc))
+    all_mc = sorted(set(ga_mc) | set(site_mc)) if ga_ok else sorted(ga['metadata']['mc_info'])
     for m in all_mc:
         if not m:
             continue
-        s = site_mc.get(m)
+        s = site_mc.get(m) if ga_ok else None
         info = ga['metadata']['mc_info'].get(m, {})
         mcs.append({
             'mc': m, 'area': (s or {}).get('area') or info.get('br'), 'hoa': (s or {}).get('hoa') or info.get('hoa'), 'dso': (s or {}).get('dso') or info.get('dso'),
-            'tag': [ga_mc[m]['IM3'] if m in ga_mc else 0, ga_mc[m]['3ID'] if m in ga_mc else 0],
+            'tag': [ga_mc[m]['IM3'] if m in ga_mc else 0, ga_mc[m]['3ID'] if m in ga_mc else 0] if ga_ok else None,
             'site': [sum(s['v'][0:6]), sum(s['v'][6:12])] if s else None,
         })
 
     feed = {
         'metadata': {
-            'generated_at': datetime.now().isoformat(timespec='seconds'), 'month': '2026-11', 'month_days': kpi['metadata']['month_days'],
+            'generated_at': datetime.now().isoformat(timespec='seconds'), 'month': kpi_month, 'policy_month': '2026-11', 'policy_carry': kpi_month != '2026-11', 'ga_available': ga_ok, 'ga_month': ga_month, 'month_days': kpi['metadata']['month_days'],
             'cut_day_sellin': kpi['metadata']['cut_day'], 'cut_day_visits': kpi['metadata']['visits_cut_day'], 'cut_day_ga': cut,
-            'site_cut_day': site['metadata'].get('cut_day'),
+            'site_cut_day': site['metadata'].get('cut_day') if ga_ok else None,
             'contract': 'docs/assessments/kpi_playbook_nov_2026_assessment.md',
             'duplicate_names': dup_names, 'dse_with_ga_target': sum(1 for v in out.values() if v['ga_t']),
             'rules': {

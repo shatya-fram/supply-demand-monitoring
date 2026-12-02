@@ -387,3 +387,12 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 3. SALMO overlap with the other MOBO categories, and the 50 unresolved ids (Rp 6.62 B), are unconfirmed; no September SALMO file for LMTD / last full month (still open on 18 Oct).
 4. September full month in MOBII moves with every file (+0.34 B on 16 Oct, +0.12 B on 17 Oct); the source of the restatement is not explained.
 5. GA ends 15 Oct, one day behind MOBII, MOBO and PJP (16 Oct).
+
+## 3 Dec 2026: roll to December
+| Scope | Source | Change |
+|---|---|---|
+| Month roll | `DAILY_DATA_MOBII/MOBO/MOBO_SALMO_202612`, PJP 1-2 Dec, ENDBAL 2 Dec | Sell-In, Demand, PJP, ENDBAL, KPI inputs rebuilt for December (cut D2, LMTD = Nov 1-2); period history has 2026-12 without GA (n/a). |
+| GA | `rguga_daily_outlet_inner_202611.csv` (2 Dec 23:02) | Not used: lacks `GA_3ID_DETAIL` (183,924 vs about 331,000 in the xlsb). GA feeds unchanged (D29); waiting for a corrected CSV. |
+| KPI Nov | `scripts/build_kpi_nov_feed.py`, `website/kpi_nov.js`, `scripts/audit_kpi_nov.js` | Feed month follows the sell-in month; GA of another month is n/a (`ga_available`), policy / targets of November carried to December and labelled. |
+| Landing | `website/app.js` | MTD Des card shows GA as n/a with a warning while no December GA file exists. Program Target tab labels the November carry-forward. |
+| Tests | `scripts/render_check.js` | Period simulation uses the month after the latest real month. |

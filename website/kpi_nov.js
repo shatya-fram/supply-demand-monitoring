@@ -108,7 +108,7 @@
   }
   function banner(api, kf) {
     var M = kf.metadata;
-    return '<p class="note" style="margin:8px 0 0;"><b>Kebijakan November 2026</b> (slide pemilik, 19 Nov 2026) · sell-in dan PJP s.d. D' + M.cut_day_sellin + ' · GA (outlet tagging) s.d. D' + M.cut_day_ga + ' dari ' + M.month_days + ' hari · ' + api.esc(api.scopeText()) + '. Aktual GA FWA, Secondary, BOSS, recharge pelanggan dan revenue prepaid region belum ada datanya dan tampil <b>n/a</b>. Asumsi: <code>docs/assessments/kpi_playbook_nov_2026_assessment.md</code>.</p>';
+    return '<p class="note" style="margin:8px 0 0;"><b>Kebijakan November 2026</b> (slide pemilik, 19 Nov 2026) · sell-in dan PJP s.d. D' + M.cut_day_sellin + ' · ' + (M.ga_available === false ? 'GA <b>n/a</b> (file RGUGA ' + (M.month || '').slice(0, 7) + ' belum ada; GA ' + (M.ga_month || '') + ' tidak dicampur) · ' : 'GA (outlet tagging) s.d. D' + M.cut_day_ga + ' dari ' + M.month_days + ' hari · ') + (M.policy_carry ? '<b>Desember memakai kebijakan, target dan skema November sementara</b>, pro-rata ' + M.month_days + ' hari · ' : '') + api.esc(api.scopeText()) + '. Aktual GA FWA, Secondary, BOSS, recharge pelanggan dan revenue prepaid region belum ada datanya dan tampil <b>n/a</b>. Asumsi: <code>docs/assessments/kpi_playbook_nov_2026_assessment.md</code>.</p>';
   }
   function tag(api, kind, text) { return api.dkTag(kind, text); }
   function achTag(api, v, hi, mid) { return v == null ? tag(api, 'none', 'n/a') : tag(api, v >= hi ? 'top' : (v >= mid ? 'ok' : (v >= mid - 0.2 ? 'warn' : 'bad')), pc(v, 0)); }
