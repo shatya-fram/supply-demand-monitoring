@@ -19,7 +19,9 @@ dst = os.path.join("data", "archive", month)
 if os.path.exists(os.path.join(dst, "MANIFEST.json")) and not force:
     print("archive %s already exists (use --force to replace)" % month); sys.exit(0)
 os.makedirs(dst, exist_ok=True)
-files = sorted("data/processed/" + f for f in os.listdir("data/processed") if f.endswith(".json")) + [p for p in ("website/data/dse_visits_feed.js", "website/data/ga_site_feed.js", "data/catalogues/kro_outlet_catalogue.csv") if os.path.exists(p)]
+files = sorted("data/processed/" + f for f in os.listdir("data/processed") if f.endswith(".json")) + [p for p in ("website/data/dse_visits_feed.js", "website/data/ga_site_feed.js", "data/catalogues/kro_outlet_catalogue.csv",
+                                                                                                    # month-specific feeds that exist from November 2026 (KPI & Insentif, Program Harian / Target); stage_period_archive.py swaps them back in for per=fmnov
+                                                                                                    "website/data/kpi_nov_feed.js", "website/data/program_daily_feed.js", "website/data/program_target_feed.js") if os.path.exists(p)]
 man = {"month": month, "archived_at": datetime.now().isoformat(timespec="seconds"), "penjualan_cut": pj["cut"], "files": {}}
 for f in files:
     raw = open(f, "rb").read()

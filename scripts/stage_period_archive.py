@@ -25,6 +25,7 @@ JSON_FEEDS = {
     "dse_coverage": ("DSE_COVERAGE", "win", "Kecamatan and desa per DSE, frozen month close"),
 }
 JS_FEEDS = ["dse_visits_feed", "ga_site_feed"]       # archived as ready-made .js
+EXTRA_JS = ["kpi_nov_feed", "program_daily_feed", "program_target_feed"]   # month-specific feeds frozen from November 2026 (absent in the October archive)
 
 def dump(o): return json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 
@@ -46,6 +47,22 @@ for key, (g, style, hdr) in JSON_FEEDS.items():
     write(key + ".js", text)
 for key in JS_FEEDS:
     write(key + ".js", gzip.open(os.path.join(SRC, key + ".js.gz")).read().decode("utf-8"))
+for key in EXTRA_JS:
+    fp = os.path.join(SRC, key + ".js.gz")
+    if os.path.exists(fp): write(key + ".js", gzip.open(fp).read().decode("utf-8"))
+
+def jl(name): return json.loads(gzip.open(os.path.join(SRC, name + ".json.gz")).read().decode("utf-8"))
+def meta_cut():
+    """Coverage of the frozen month for the landing page (website/period_feeds.js loads meta.js of every archive)."""
+    import re
+    pj, dm, ga, eb = jl("penjualan_feed")["metadata"], jl("demand_feed")["metadata"], jl("ga_feed"), jl("endbal_feed")["metadata"]
+    vis = gzip.open(os.path.join(SRC, "dse_visits_feed.js.gz")).read(6000).decode("utf-8", "ignore")
+    pe = re.search(r'"period_end":\s*"([^"]*)"', vis)
+    gm = ga.get("metadata", ga)
+    return {"month": month, "sellin_cut": pj["cut"], "demand_cut": dm["cut"], "pjp_cut": pe.group(1) if pe else None,
+            "ga_cut_day": gm.get("cut_day"), "ga_month_days": gm.get("cur_days"),
+            "endbal_snapshot": eb.get("snapshot"), "extras": [k for k in EXTRA_JS if os.path.exists(os.path.join(DST, k + ".js"))]}
+write("meta.js", "/* Coverage of the frozen %s close (written by stage_period_archive.py) */\nwindow.IJ_ARCHIVE_META = window.IJ_ARCHIVE_META || {};\nwindow.IJ_ARCHIVE_META[%s] = %s;\n" % (month, json.dumps(month), json.dumps(meta_cut())))
 for fn in sorted(os.listdir(DST)):
     n = os.path.getsize(os.path.join(DST, fn)); tot += n
     print("  %-26s %7.2f MB" % (fn, n / 1e6))

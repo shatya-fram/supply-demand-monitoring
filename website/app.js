@@ -138,7 +138,7 @@
     return html.replace(/(\b(?:title|aria-label|placeholder|data-tip)=")([^"]*)(")/g, function (m, a, v, z) { return a + moText(v) + z; });
   }
   function moBaseFor(view) {
-    if (view === 'mb_periods') return 'none';
+    if (view === 'mb_periods' || view === 'home') return 'none';
     if (view === 'mb_grossadd' || view === 'mb_gatrend') return 'ga';
     if (view === 'cfg_target') return 'tg';
     if ((view === 'mb_kro' || view === 'mb_program' || view === 'cat_program') && state.kroProd === 'ga') return kroGaFmShift() ? 'sg' : 'ga';
@@ -228,6 +228,7 @@
     mb_kpinov: ['Morning DSE Briefing · KPI & Insentif November 2026', 'Kebijakan baru November: insentif KPI DSE (OSA, SP Data, RGU-GA Trade + double), booster GA Achiever / Subs 1st Recharge, dan skor KPI HoA, DSO, DSP dengan indeks compliance.'],
     mb_partner_perf: ['Morning DSE Briefing · PT Partner Distribusi · Partner Territory Performance', 'Performa per Distributor terhadap Partner Territory (MC, agregat outlet) dan productivity DSE: OSA, SP incl. injection, effective call dan insentif.'],
     mb_partner: ['Morning DSE Briefing · PT Partner Distribusi · Partner & Alokasi Distributor', 'Partner territory (distributor dan sub-dealer per outlet, MC dan area) serta alokasi SP dan voucher ke MPC, SDP dan canvasser DSE dibandingkan sell-in ke outlet.'],
+    home: ['Pilih Periode', 'Pilih periode laporan yang diperbandingkan sebelum membuka Supply & Demand Monitoring.'],
     mb_overall: ['Morning DSE Briefing · Overall Performance SA/MC', 'Pilih Sales Area dan DSO / MC: performa PJP Visit dan Penjualan ke Outlet teritori terpilih dalam satu halaman.'],
     mb_uar: ['Morning DSE Briefing · UAR', 'Unique Active Retailer per teritori: sell-in SP, voucher (zero dan value) dan saldo; plus SSO (SIM Selling Outlet) dari gross add RGUGA, dengan growth terhadap periode pembanding.'],
     mb_gatrend: ['Morning DSE Briefing · Daily GA Trend', 'GA harian D1–D31 dengan pilihan tanggal: Oktober MTD vs September LMTD (jumlah hari sama dan sejajar hari kerja), kumulatif, proyeksi akhir bulan, profil hari dan GA per hari per teritori; basis tagging outlet atau lokasi aktivasi.'],
@@ -11988,7 +11989,7 @@
   gaDaily = moGaWrap(gaDaily); gaHarian = moGaWrap(gaHarian); gaSlab = moGaWrap(gaSlab); gaSiteView = moGaWrap(gaSiteView); gaTarget = moGaWrap(gaTarget); gaHeatView = moGaWrap(gaHeatView);
   gaGrafView = moGaWrap(gaGrafView); gaSiteSlab = moGaWrap(gaSiteSlab); gaOutletView = moGaWrap(gaOutletView);
   function moGaWrap(f) { return function () { var r = f.apply(this, arguments); return typeof r === 'string' ? moGa(r) : r; }; }
-  var VIEWS = { brief: viewBrief, mb_kpinov: viewKpiNov, mb_periods: viewPeriods, mb_outlet: viewOutletProfile, mb_vanguard: viewVanguard, mb_stock: viewStock, terr: viewTerr, svd: viewSvd, visits: viewVisits, sellin: viewSellin, mb_ringkasan: viewMbRingkasan, mb_endbal: viewEndBalance, mb_grossadd: viewGrossAdd, mb_gatrend: viewGaTrend, mb_kro: viewKro, mb_program: viewProgram, cat_program: viewProgramCatalogue, mb_uar: viewUar, cfg_target: viewTargetSetting, cfg_pjp: viewPjpMapping, mb_overall: viewMbOverall, mb_pjp: viewMbPjp, mb_penjualan: viewMbPenjualan, mb_partner: viewPartner, mb_partner_perf: viewPartnerPerf, mb_performance: viewPerformance, mb_opportunity: viewMbOpportunity, territory: viewTerritory, map: viewMap, data: viewData };
+  var VIEWS = { home: viewHome, brief: viewBrief, mb_kpinov: viewKpiNov, mb_periods: viewPeriods, mb_outlet: viewOutletProfile, mb_vanguard: viewVanguard, mb_stock: viewStock, terr: viewTerr, svd: viewSvd, visits: viewVisits, sellin: viewSellin, mb_ringkasan: viewMbRingkasan, mb_endbal: viewEndBalance, mb_grossadd: viewGrossAdd, mb_gatrend: viewGaTrend, mb_kro: viewKro, mb_program: viewProgram, cat_program: viewProgramCatalogue, mb_uar: viewUar, cfg_target: viewTargetSetting, cfg_pjp: viewPjpMapping, mb_overall: viewMbOverall, mb_pjp: viewMbPjp, mb_penjualan: viewMbPenjualan, mb_partner: viewPartner, mb_partner_perf: viewPartnerPerf, mb_performance: viewPerformance, mb_opportunity: viewMbOpportunity, territory: viewTerritory, map: viewMap, data: viewData };
 
   /* Frozen headers and first column (owner, 2 Nov 2026): every table inside .tbl-wrap keeps its header rows (top) and its first column (left)
      visible while the wrapper scrolls. Offsets of multi-row headers are measured, so grouped two-row headers stack correctly. */
@@ -12396,23 +12397,88 @@
   function brRelabelHtml(html) { _moBase = moBaseFor(state.view); _moGa = 0; return moAttrs(String(html).replace(/(<[^>]*>)|([^<]+)/g, function (m, tag, tx) { return tag || brRelabelText(tx); })); }
   /* Period toggle (owner, 4 Nov 2026): A = MTD running month vs LMTD month before (live feeds), B = Full Month October vs Full Month September
      (frozen October close, website/archive/2026-10). The choice reloads the page with per=oct / none (period_feeds.js), so every cache starts clean. */
-  function perLabels() {
-    var A = (typeof window !== 'undefined' && window.IJ_PERIOD && window.IJ_PERIOD.archive) || { cur: 'Okt', prev: 'Sep' }, oct = typeof window !== 'undefined' && window.IJ_PER === 'oct', live = null;
-    if (oct) {   /* live month is not in the swapped feeds: the period history (not swapped) names the running month */
+  function perLive() {   /* month words of the live pair; in an archive the period history (not swapped) names the running month */
+    var arch = typeof window !== 'undefined' && window.IJ_PER && window.IJ_PER !== 'nov', live = null;
+    if (arch) {
       var H = typeof window !== 'undefined' && window.PERIOD_HISTORY && window.PERIOD_HISTORY.months, ks = H ? Object.keys(H).sort() : [];
-      if (ks.length) { var m = parseInt(ks[ks.length - 1].slice(5, 7), 10) - 1; live = { cur: MON_ID[m], prev: MON_ID[(m + 11) % 12] }; }
-    } else live = { cur: MO.cur(), prev: MO.prev() };
-    live = live || { cur: 'Nov', prev: 'Okt' };
-    return { oct: oct, a: 'MTD ' + live.cur + ' vs LMTD ' + live.prev, b: 'FM ' + A.cur + ' vs FM ' + A.prev };
+      if (ks.length) { var m = parseInt(ks[ks.length - 1].slice(5, 7), 10) - 1; live = { cur: MON_ID[m], prev: MON_ID[(m + 11) % 12], month: ks[ks.length - 1] }; }
+    } else {
+      var pm = feedMeta('PENJUALAN_FEED'); live = { cur: MO.cur(), prev: MO.prev(), month: pm.cut ? pm.cut.slice(0, 7) : null };
+    }
+    return live || { cur: 'Nov', prev: 'Okt', month: null };
+  }
+  function perLabels() {
+    var A = (typeof window !== 'undefined' && window.IJ_PERIOD && window.IJ_PERIOD.archive) || { cur: 'Okt', prev: 'Sep' }, per = (typeof window !== 'undefined' && window.IJ_PER) || 'nov', live = perLive();
+    return { per: per, oct: per === 'oct', a: 'MTD ' + live.cur + ' vs LMTD ' + live.prev, b: 'FM ' + A.cur + ' vs FM ' + A.prev, live: live };
+  }
+  /* Period landing page (owner request, 2 Dec 2026; docs/assessments/period_landing_page.md): the first screen. Three pairs, each opened by reloading
+     the page with per= (period_feeds.js). Cut days of a frozen close come from window.IJ_ARCHIVE_META (archive/<month>/meta.js), the live pair from the live feeds. */
+  function plMonthName(ym) { return ym ? MON_FULL_ID[parseInt(ym.slice(5, 7), 10) - 1] + ' ' + ym.slice(0, 4) : ''; }
+  function plPrevYm(ym) { var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10) - 1; m -= 1; if (m < 0) { m = 11; y -= 1; } return y + '-' + ('0' + (m + 1)).slice(-2); }
+  function plCards() {
+    var live = perLive(), liveYm = live.month, P = (typeof window !== 'undefined' && window.IJ_PERIOD) || {}, bundled = P.bundled || null, META_A = (typeof window !== 'undefined' && window.IJ_ARCHIVE_META) || {};
+    var cards = [], ARCH = (typeof window !== 'undefined' && window.IJ_ARCHIVES) || {};
+    function arch(id, ttl, sub, rules) {
+      var A = ARCH[id]; if (!A) return;
+      var mt = META_A[A.month] || null, inBundle = !bundled || bundled.indexOf(id) >= 0, days = mt && mt.ga_month_days;
+      var cov = mt ? [['Sell-In (MOBII)', plIso(mt.sellin_cut)], ['Demand (MOBO)', plIso(mt.demand_cut)], ['PJP Visit', mt.pjp_cut ? mt.pjp_cut.replace(/-\d{4}$/, '').replace('-', ' ') : 'n/a'],
+        ['Gross Add', mt.ga_cut_day ? 'D' + mt.ga_cut_day + (days && mt.ga_cut_day < days ? ' dari ' + days + ' (belum penuh)' : '') : 'n/a'], ['END BALANCE', plIso(mt.endbal_snapshot)]] : [];
+      cards.push({ id: id, title: ttl, sub: sub, rules: rules, ready: inBundle, status: inBundle ? 'Tersedia · penutupan bulan' : 'Belum termasuk di versi offline / portal ini', cov: cov, current: P.per === id,
+        warn: mt && days && mt.ga_cut_day < days ? 'Gross Add baru terisi sampai hari ke-' + mt.ga_cut_day + ' dari ' + days + ' hari; angka GA bulan penuh belum lengkap.' : '' });
+    }
+    arch('oct', 'FM Oktober vs FM September', 'Bulan penuh Oktober 2026 dibanding bulan penuh September 2026.', 'Aturan penutupan Oktober: target Oktober, Effective Call saldo > Rp 50 rb per brand, penyebut rencana + ad-hoc.');
+    arch('fmnov', 'FM November vs FM Oktober', 'Bulan penuh November 2026 dibanding bulan penuh Oktober 2026.', 'Aturan November: target Update Target KPI DSE, Effective Call saldo ≥ Rp 75 rb (Hybrid digabung), penyebut outlet dikunjungi, KPI & Insentif November.');
+    var nextYm = liveYm ? (function () { var y = parseInt(liveYm.slice(0, 4), 10), m = parseInt(liveYm.slice(5, 7), 10); return m === 12 ? (y + 1) + '-01' : y + '-' + ('0' + (m + 1)).slice(-2); })() : null;
+    var closeMonth = '2026-11';   /* the newest frozen close: the next live month is the one the MTD card waits for */
+    var decReady = liveYm && liveYm > closeMonth;
+    var pm = feedMeta('PENJUALAN_FEED'), cutNum = pm.cut_day, isLive = P.per === 'nov';
+    var tYm = decReady ? liveYm : (liveYm || closeMonth);   /* until December exists the card shows the latest live pair (owner, 2 Dec 2026: use MTD / LMTD of the latest data) */
+    var covLive = isLive ? [['Sell-In (MOBII)', cutSellIn()], ['Demand (MOBO)', cutDemand()], ['PJP Visit', pjpPeriod('end')], ['Gross Add', cutGa()], ['END BALANCE', cutEndbal()]] : [];
+    var curW = MON_ID[parseInt(tYm.slice(5), 10) - 1], prevW = MON_ID[parseInt(plPrevYm(tYm).slice(5), 10) - 1];
+    cards.push({ id: 'nov', title: 'MTD ' + curW + ' vs LMTD ' + prevW,
+      sub: 'Bulan berjalan ' + plMonthName(tYm) + ' sampai tanggal cut, dibanding ' + plMonthName(plPrevYm(tYm)) + ' pada jumlah hari yang sama (LMTD).',
+      rules: 'Feed live: dibangun ulang setiap pembaruan harian; target dan aturan bulan berjalan.',
+      ready: true, status: (decReady ? 'Tersedia · feed live' : 'Sementara · data terbaru') + (cutNum ? ' sampai ' + cutNum + ' ' + MON_EN[parseInt(tYm.slice(5), 10) - 1] : ''),
+      cov: covLive, warn: decReady ? '' : 'Data Desember belum ada di folder raw. Kartu ini memakai MTD ' + curW + ' vs LMTD ' + prevW + ' terbaru dan otomatis berganti menjadi MTD Des vs LMTD Nov setelah pembaruan harian pertama bulan Desember.', current: false, live: true });
+    return cards;
+  }
+  function plIso(iso) { return iso ? isoLbl(iso) : 'n/a'; }
+  function viewHome() {
+    var cards = plCards(), P = (typeof window !== 'undefined' && window.IJ_PERIOD) || {};
+    var h = '<div class="pl-wrap"><div class="pl-brand"><b>Inner Jakarta</b><span>Supply &amp; Demand Monitoring</span></div>' +
+      '<h2 class="pl-h">Pilih periode laporan</h2><p class="pl-lead">Seluruh halaman, grafik, tabel, popup, target dan insentif mengikuti satu pasangan periode. Anda dapat berganti periode kapan saja lewat tombol Periode di kanan atas.</p><div class="pl-grid">';
+    cards.forEach(function (c, i) {
+      h += '<section class="pl-card' + (c.ready ? '' : ' pl-off') + (c.current ? ' pl-cur' : '') + '" aria-labelledby="pl-t' + i + '"><div class="pl-no">' + (i + 1) + '</div>' +
+        '<h3 id="pl-t' + i + '">' + esc(c.title) + '</h3><p class="pl-sub">' + esc(c.sub) + '</p>' +
+        '<div class="pl-stat ' + (c.ready ? 'pl-ok' : 'pl-wait') + '">' + esc(c.status) + '</div>';
+      if (c.cov && c.cov.length) h += '<dl class="pl-cov">' + c.cov.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>';
+      if (c.warn) h += '<p class="pl-warn' + (c.live ? ' pl-info' : '') + '">' + esc(c.warn) + '</p>';
+      h += '<p class="pl-rules">' + esc(c.rules) + '</p>' +
+        '<button type="button" class="btn primary pl-go" data-pl-open="' + c.id + '"' + (c.ready ? '' : ' disabled aria-disabled="true"') + '>' + (c.ready ? 'Buka laporan →' : 'Belum tersedia') + '</button></section>';
+    });
+    h += '</div>';
+    h += '<p class="pl-foot">Bulan September tersedia sebagai pembanding (baseline) pada kartu 1. Perbandingan lebih dari dua bulan sekaligus: <button type="button" class="pl-link" data-view="mb_periods">Review Periode · MTD / LMTD / FM</button>.</p></div>';
+    return h;
   }
   function perToggleRender() {
     var el = typeof document !== 'undefined' && document.getElementById('perToggle');
     if (!el) return;
-    var L = perLabels();
-    el.innerHTML = '<span class="per-lbl">Periode</span><span class="toggle"><button type="button" data-per="nov" aria-pressed="' + (!L.oct) + '" title="MTD bulan berjalan dibanding LMTD bulan sebelumnya (feed terbaru)">' + esc(L.a) + '</button><button type="button" data-per="oct" aria-pressed="' + L.oct + '" title="Bulan penuh Oktober dibanding bulan penuh September (penutupan Oktober, target Oktober)">' + esc(L.b) + '</button></span>';
-    if (!el._perBound) { el._perBound = true; el.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('button[data-per]'); if (b && window.IJ_SET_PERIOD && (b.getAttribute('data-per') === 'oct') !== (window.IJ_PER === 'oct')) window.IJ_SET_PERIOD(b.getAttribute('data-per')); }); }
+    var L = perLabels(), cards = plCards(), A = ((typeof window !== 'undefined' && window.IJ_ARCHIVES) || {});
+    var opts = [], seen = {};
+    cards.forEach(function (c) { if (!c.ready && !c.current) return; opts.push([c.id, c.id === 'nov' ? c.title : 'FM ' + A[c.id].cur + ' vs FM ' + A[c.id].prev]); seen[c.id] = 1; });
+    if (!seen[L.per]) opts.unshift([L.per, L.per === 'nov' ? L.a : L.b]);   /* the open period always has an entry */
+    if (!seen.nov && L.per !== 'nov') opts.push(['nov', L.a + ' (feed live)']);
+    el.innerHTML = '<span class="per-lbl">Periode</span><select id="perSel" aria-label="Periode laporan">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === L.per ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="btn" id="perHome" title="Kembali ke halaman pilih periode">🏠 Halaman periode</button>';
+    if (!el._perBound) {
+      el._perBound = true;
+      el.addEventListener('change', function (ev) { var t = ev.target; if (t && t.id === 'perSel' && window.IJ_SET_PERIOD && t.value !== window.IJ_PER) window.IJ_SET_PERIOD(t.value); });
+      el.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('#perHome'); if (b) plGoHome(); });
+    }
   }
+  function plGoHome() { if (window.IJ_PER !== 'nov' && window.IJ_SET_PERIOD) window.IJ_SET_PERIOD('nov', 'home'); else { state.view = 'home'; render(); } }
   function render() {
+    if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('landing', state.view === 'home');
     perToggleRender();
     cleanupStaleMaps();
     dseSync();
@@ -12461,7 +12527,8 @@
     if (t.hasAttribute('data-ov')) { ovOpen(t.getAttribute('data-ov')); return; }
     if (t.hasAttribute('data-tsort')) { tsHandle(t); return; }
     if (t.disabled || t.getAttribute('aria-disabled') === 'true') return;   // temporarily disabled menu items
-    if (t.hasAttribute('data-view')) { state.view = t.getAttribute('data-view'); state.sel = null; }
+    if (t.hasAttribute('data-pl-open')) { var pid = t.getAttribute('data-pl-open'); if (pid === (window.IJ_PER || 'nov')) { state.view = 'mb_overall'; state.sel = null; } else if (window.IJ_SET_PERIOD) { window.IJ_SET_PERIOD(pid, 'mb_overall'); return; } }
+    else if (t.hasAttribute('data-view')) { state.view = t.getAttribute('data-view'); state.sel = null; }
     else if (t.hasAttribute('data-period')) { state.period = t.getAttribute('data-period'); }
     else if (t.hasAttribute('data-svd')) { state.svd = t.getAttribute('data-svd'); }
     else if (t.hasAttribute('data-terr-sub')) {
@@ -13270,7 +13337,7 @@
     var p = [];
     (RT_VIEW_TABS[state.view] || []).forEach(function (k) { if ((typeof state[k] === 'string' || k === 'gtDay') && state[k] !== RT_DEFAULTS[k]) p.push(k + '=' + encodeURIComponent(state[k])); });
     RT_FILTERS.forEach(function (f) { if (state[f[1]]) p.push(f[0] + '=' + encodeURIComponent(state[f[1]])); });
-    if (typeof window !== 'undefined' && window.IJ_PER === 'oct') p.push('per=oct');
+    if (typeof window !== 'undefined' && window.IJ_PER && window.IJ_PER !== 'nov' && state.view !== 'home') p.push('per=' + window.IJ_PER);
     return '#/' + state.view + (p.length ? '?' + p.join('&') : '');
   }
   function rtApply(hash) {
@@ -13312,8 +13379,8 @@
     document.addEventListener('input', onInput);
     document.addEventListener('keydown', onKey);
     rtSnapshot();
-    rtApply(window.location.hash);
-    window.addEventListener('hashchange', function () { if (/[?&]per=oct(?:&|$)/.test(window.location.hash) !== (window.IJ_PER === 'oct')) { window.location.reload(); return; } if (window.location.hash !== rtBuild() && rtApply(window.location.hash)) render(); });
+    if (!rtApply(window.location.hash)) state.view = 'home';   /* no (valid) route: the first screen is the period landing page */
+    window.addEventListener('hashchange', function () { var hp = /[?&]per=(oct|fmnov)(?:&|$)/.exec(window.location.hash); if ((hp ? hp[1] : 'nov') !== window.IJ_PER && !/^#\/home(?:\?|$)/.test(window.location.hash)) { window.location.reload(); return; } if (window.location.hash !== rtBuild() && rtApply(window.location.hash)) render(); });
     render();
   }
 

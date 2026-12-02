@@ -669,7 +669,7 @@ if (MONTH_SCAN) {
   const bad = {}, seenCtx = new Set();
   let scanned = 0;
   for (const pg of MONTH_PAGES) {
-    if (pg.view === 'mb_periods' || pg.view === 'mb_grossadd' || pg.view === 'mb_gatrend' || pg.view === 'cfg_target' || ((pg.view === 'mb_kro' || pg.view === 'mb_program') && pg.kroProd === 'ga')) continue;   // GA pages keep the GA month (October)
+    if (pg.view === 'home' || pg.view === 'mb_periods' || pg.view === 'mb_grossadd' || pg.view === 'mb_gatrend' || pg.view === 'cfg_target' || ((pg.view === 'mb_kro' || pg.view === 'mb_program') && pg.kroProd === 'ga')) continue;   // GA pages keep the GA month (October)
     state.view = pg.view; state.kroProd = pg.kroProd;
     const out = app.brRelabelHtml(pg.html);
     const text = out.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ');
