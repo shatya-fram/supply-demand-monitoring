@@ -401,3 +401,10 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | Portal / offline bundle | `scripts/build_offline_html.py`, `portal/build.mjs`, `portal/site/index.html`, `scripts/verify_portal_alignment.js` | The frozen November close (`archive/2026-11`, GA to D29) is bundled next to October, fetched when FM Nov is chosen; alignment gate covers it. |
+
+## 4 Dec 2026: Data refresh D3 and corrected GA November
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | `DAILY_DATA_MOBII/MOBO/MOBO_SALMO_202612` (3 Dec), PJP 3 Dec, ENDBAL 3 Dec | Sell-In, Demand, PJP, ENDBAL, KPI inputs at cut D3 (MTD Des vs LMTD Nov 1-3). |
+| GA November | `rguga_daily_outlet_inner_202611.csv` and `rguga_daily_favloc_inner_202611.csv` (3 Dec 22:36, corrected, D30, 3ID back) | GA feeds November D30 (339,117 tagging rows, 423,775 site rows); November close re-frozen for `ga_feed` and `ga_site_feed` only; FM Nov vs FM Okt now carries GA D30. |
+| Portal | `portal/site/index.html` | Refresh / deep link with `per=fmnov` loads the November close feeds (only `per=oct` was handled). |
