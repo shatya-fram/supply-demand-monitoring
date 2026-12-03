@@ -60,15 +60,20 @@ function cmp(a, b, st, p) {
 function blockOf(portal, liveSrc, per) {
   const i = portal.indexOf(esc(liveSrc).slice(0, 90)); if (i < 0) return null;
   let j;
-  if (per === 'oct') { j = portal.indexOf("\nif (window.IJ_PER === 'oct')", i + 10); if (j < 0) j = portal.length; }
+  if (per !== 'nov') { j = portal.indexOf("\nif (window.IJ_PER === '" + per + "')", i + 10); if (j < 0) j = portal.length; }
   else { j = portal.indexOf('\n}\n</script>', i); const j2 = portal.indexOf('</script>', i); if (j < 0 || j > j2) j = j2; }
   return unesc(portal.slice(i, j)).replace(/\n}\s*$/, '');
 }
 
-function compareFile(name, liveSrc, portal, per, isFeed) {
+function compareFile(name, liveSrc, portal, per, isFeed, core) {
   if (portal.includes(esc(liveSrc))) return { name, per, status: 'identical' };
   if (!isFeed) return { name, per, status: 'DIFFERENT CODE' };
-  const blk = blockOf(portal, liveSrc, per); if (!blk) return { name, per, status: 'NOT FOUND IN PORTAL' };
+  let blk = blockOf(portal, liveSrc, per);
+  if (!blk && core) {   /* a close whose copy equals the live feed is stored once, in the core (the archive copy only differs by its "(frozen ...)" header line) */
+    const body = liveSrc.includes('\n') ? liveSrc.split('\n').slice(1).join('\n') : liveSrc;
+    blk = blockOf(core, body, 'nov'); if (blk) liveSrc = body;
+  }
+  if (!blk) return { name, per, status: 'NOT FOUND IN PORTAL' };
   let lw, pw; try { lw = run(liveSrc, per); pw = run(blk, per); } catch (e) { return { name, per, status: 'EVAL ERROR ' + e.message.slice(0, 60) }; }
   const tot = { n: 0, num: 0, str: 0, masked: 0, len: 0, other: 0, ex: [] };
   for (const k of Object.keys(lw).filter(k => k !== 'window' && k !== 'IJ_PER')) cmp(lw[k], pw[k], tot, k);
@@ -85,13 +90,18 @@ function compareFile(name, liveSrc, portal, per, isFeed) {
   }
   log(`portal cb=${cfg.cb} | S&D live commit ${ver.commit} (${ver.built_at})`);
   const portalNov = decrypt(await get(PT_URL + '/content/sd.bin', true), KEYS.sd);
-  const portalOct = cfg.sdOct ? decrypt(await get(PT_URL + '/' + cfg.sdOct, true), KEYS.sd) : '';
+  const perFiles = Object.assign({}, cfg.sdOct ? { oct: cfg.sdOct } : {}, cfg.sdPer || {});
+  const CLOSES = [['oct', '2026-10', []], ['fmnov', '2026-11', ['kpi_nov_feed', 'program_daily_feed', 'program_target_feed']]];
   const index = await get(SD_URL + '/index.html');
   const srcs = [...new Set([...index.matchAll(/src="([^"]+)"/g)].map(m => m[1].split('?')[0]).filter(s => !/^https?:/.test(s) && !s.startsWith('vendor/')))];
   const rows = [];
   for (const s of srcs) { const t = await get(SD_URL + '/' + s); rows.push(compareFile(s, t, portalNov, 'nov', /feed|flags|history/.test(s))); }
   for (const f of FEEDS) { if (srcs.includes('data/' + f + '.js')) continue; rows.push(compareFile('data/' + f + '.js', await get(SD_URL + '/data/' + f + '.js'), portalNov, 'nov', true)); }
-  if (portalOct) for (const f of FEEDS) rows.push(compareFile('archive/2026-10/' + f + '.js', await get(SD_URL + '/archive/2026-10/' + f + '.js'), portalOct, 'oct', true));
+  for (const [id, mon, extras] of CLOSES) {
+    if (!perFiles[id]) continue;
+    const portalPer = decrypt(await get(PT_URL + '/' + perFiles[id], true), KEYS.sd);
+    for (const f of [...FEEDS, ...extras]) rows.push(compareFile('archive/' + mon + '/' + f + '.js', await get(SD_URL + '/archive/' + mon + '/' + f + '.js'), portalPer, id, true, portalNov));
+  }
   const bad = rows.filter(r => !/^(identical|same values)/.test(r.status));
   for (const r of rows) console.log('  ' + (/^(identical|same values)/.test(r.status) ? 'ok  ' : 'FAIL') + ' ' + r.name.padEnd(40) + r.status + (r.example ? '  e.g. ' + r.example : ''));
   if (bad.length) { log(`NOT ALIGNED: ${bad.length} of ${rows.length} files differ`); process.exit(1); }

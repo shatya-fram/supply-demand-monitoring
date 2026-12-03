@@ -396,3 +396,8 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | KPI Nov | `scripts/build_kpi_nov_feed.py`, `website/kpi_nov.js`, `scripts/audit_kpi_nov.js` | Feed month follows the sell-in month; GA of another month is n/a (`ga_available`), policy / targets of November carried to December and labelled. |
 | Landing | `website/app.js` | MTD Des card shows GA as n/a with a warning while no December GA file exists. Program Target tab labels the November carry-forward. |
 | Tests | `scripts/render_check.js` | Period simulation uses the month after the latest real month. |
+
+## 3 Dec 2026: FM Nov vs FM Okt in the portal and offline file
+| Scope | Source | Change |
+|---|---|---|
+| Portal / offline bundle | `scripts/build_offline_html.py`, `portal/build.mjs`, `portal/site/index.html`, `scripts/verify_portal_alignment.js` | The frozen November close (`archive/2026-11`, GA to D29) is bundled next to October, fetched when FM Nov is chosen; alignment gate covers it. |
