@@ -39,7 +39,13 @@ let pjp = 0; ga_.outlets.forEach(x => { if (x.sg === 'PJP' && x.dse && x.dse !==
 let feedGa = 0; Object.values(kf.dses).forEach(d => { if (d.ga) feedGa += d.ga[0] + d.ga[1]; });
 console.log('GA at PJP outlets of a DSE in ga_feed: ' + pjp + ' · in kpi_nov_feed: ' + feedGa + ' (difference = GA of a DSE name shared by two people, not attributed)');
 if (kf.metadata.ga_available === false) { if (feedGa !== 0) { console.log('FAIL GA of another month is in the KPI feed (' + feedGa + ')'); fail++; } else console.log('ok   GA of ' + kf.metadata.ga_month + ' is not mixed into ' + kf.metadata.month + ' (n/a until the GA file arrives)'); }
-else if (feedGa > pjp || pjp - feedGa > 0.01 * pjp) { console.log('FAIL GA total differs by more than 1%'); fail++; }
+else {
+  // the gap must be exactly the GA of PJP outlets of a DSE name shared by two people (not attributed by design); early in the month that share can pass 1% of a small total
+  const cnt = {}; df.dses.forEach(d => { cnt[d.n] = (cnt[d.n] || 0) + 1; });
+  let dupGa = 0; ga_.outlets.forEach(x => { if (x.sg === 'PJP' && x.dse && x.dse !== 'UNASSIGNED' && cnt[x.dse] > 1) (x.o || []).forEach((v, i) => { if (i % 2 === 1) dupGa += v; }); });
+  console.log('GA of DSE names shared by two people: ' + dupGa + ' · unexplained gap: ' + (pjp - feedGa - dupGa));
+  if (feedGa > pjp || Math.abs(pjp - feedGa - dupGa) > 0.001 * pjp) { console.log('FAIL GA total differs from ga_feed by more than the GA of shared DSE names'); fail++; }
+}
 let ecBad = 0; Object.values(kf.dses).forEach(d => { if (d.map_n != null && (d.ec_u > d.map_n || d.vis_u > d.map_n)) ecBad++; });
 eq('DSE with unique effective / visited outlets above mapped outlets', ecBad, 0);
 console.log(fail ? 'AUDIT FAILED (' + fail + ')' : 'AUDIT OK');

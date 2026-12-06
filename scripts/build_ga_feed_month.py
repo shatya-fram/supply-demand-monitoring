@@ -63,6 +63,20 @@ cy, cm = int(CUR_YM[:4]), int(CUR_YM[4:])
 py, pm = (cy, cm - 1) if cm > 1 else (cy - 1, 12)
 PREV_YM = '%04d%02d' % (py, pm)
 PREV_SRC = os.path.join(GA_DIR, 'rguga_daily_outlet_%s.csv' % PREV_YM)
+# From December 2026 the month before is also an MSISDN file of the NEW layout (ga_pairing_id, VALID_ID). The national file of that month can be a stale partial
+# export (rguga_daily_outlet_202611.csv: 25,447 rows, D1-D5 of 6 Nov) while the full month is rguga_daily_outlet_inner_<YYYYMM>.csv (339,117 rows, D1-D30, the file the
+# frozen November close was built from): read the _inner_ file of the month before when it is the more complete one, or when the national file has the old layout.
+PREV_NEW = False
+_pi = os.path.join(GA_DIR, 'rguga_daily_outlet_inner_%s.csv' % PREV_YM)
+if os.path.exists(_pi):
+    def _hdr(pth):
+        with open(pth, encoding='utf-8') as _h:
+            return _h.readline()
+    def _rows(pth):
+        with open(pth, encoding='utf-8') as _h:
+            return sum(1 for _ in _h) - 1
+    if not os.path.exists(PREV_SRC) or 'ga_pairing_status' in _hdr(_pi) and (_rows(_pi) > _rows(PREV_SRC) or 'ga_brand' not in _hdr(PREV_SRC)):
+        PREV_SRC, PREV_NEW = _pi, True
 if not os.path.exists(PREV_SRC):
     raise SystemExit('File bulan sebelumnya tidak ada: ' + PREV_SRC)
 TEMPLATE = 'data/archive/%04d-%02d/ga_feed.json.gz' % (py, pm)
@@ -116,6 +130,18 @@ prev_blank = {b: defaultdict(int) for b in ('IM3', '3ID')}
 n_prev = 0
 with open(PREV_SRC, encoding='utf-8') as f:
     for r in csv.DictReader(f):
+        if PREV_NEW:   # new layout: selling outlet = ga_pairing_id (VALID_ID only), outlets of Inner Jakarta only; name / micro cluster / DSE come from the archived feed of that month and the master
+            b, d = r['brand'], int(r['ga_dt'][8:])
+            oid = nid(r['ga_pairing_id']) if r['ga_pairing_status'] == 'VALID_ID' else ''
+            if not oid:
+                prev_blank[b][d] += 1
+                continue
+            k = key_of(b, oid)
+            x = rec(k, b, oid)
+            x['s'][d] += 1
+            n_prev += 1
+            x['kk'] = x['kk'] or r['ga_pairing_kec_kabkot']
+            continue
         b, d = r['ga_brand'], int(r['ga_dt'][8:])
         oid = nid(r['outlet_id'])
         if not oid:

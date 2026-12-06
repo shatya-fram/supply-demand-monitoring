@@ -408,3 +408,11 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | December feeds | `DAILY_DATA_MOBII/MOBO/MOBO_SALMO_202612` (3 Dec), PJP 3 Dec, ENDBAL 3 Dec | Sell-In, Demand, PJP, ENDBAL, KPI inputs at cut D3 (MTD Des vs LMTD Nov 1-3). |
 | GA November | `rguga_daily_outlet_inner_202611.csv` and `rguga_daily_favloc_inner_202611.csv` (3 Dec 22:36, corrected, D30, 3ID back) | GA feeds November D30 (339,117 tagging rows, 423,775 site rows); November close re-frozen for `ga_feed` and `ga_site_feed` only; FM Nov vs FM Okt now carries GA D30. |
 | Portal | `portal/site/index.html` | Refresh / deep link with `per=fmnov` loads the November close feeds (only `per=oct` was handled). |
+
+## 7 Dec 2026: Data refresh D6 and first December GA
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | `DAILY_DATA_MOBII/MOBO/MOBO_SALMO_202612` (6 Dec), PJP 3-6 Dec, ENDBAL 6 Dec | Sell-In, Demand, PJP, ENDBAL, KPI inputs at cut D6 (MTD Des vs LMTD Nov 1-6). |
+| GA December | `rguga_daily_outlet_inner_202612.csv`, `rguga_daily_favloc_inner_202612.csv` (D1-D5) | GA feeds December D5 (tagging 104,288, site 104,955 rows); month before = November from `rguga_daily_outlet_inner_202611.csv` (339,117, same as the frozen close). `build_ga_feed_month.py` reads the month before in the new layout. |
+| KPI Nov | `scripts/build_kpi_nov_feed.py` | GA December now available against the November policy and targets (labelled). |
+| Tests | `scripts/audit_kpi_nov.js`, `scripts/render_check.js` | GA gap must equal the GA of shared DSE names; Profil Outlet check tolerates rows without GA of the running month. |
