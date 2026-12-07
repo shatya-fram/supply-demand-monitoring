@@ -80,6 +80,10 @@ def norm_id(v):
     s = str(v if v is not None else "").strip().upper()
     if s.endswith(".0"):
         s = s[:-2]
+    # 8 Dec 2026: the December MOBII / SALMO workbooks pad 3ID ids with leading zeros ('00002281'); the territory master stores them without (no master id starts with 0),
+    # as build_ga_feed_month.py already does. Without this the 3ID rows fall out of Sell-In and land in non-PJP in Demand.
+    if s.isdigit() and s.startswith("0"):
+        s = s.lstrip("0") or "0"
     return s
 
 

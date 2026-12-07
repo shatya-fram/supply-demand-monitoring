@@ -416,3 +416,11 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | GA December | `rguga_daily_outlet_inner_202612.csv`, `rguga_daily_favloc_inner_202612.csv` (D1-D5) | GA feeds December D5 (tagging 104,288, site 104,955 rows); month before = November from `rguga_daily_outlet_inner_202611.csv` (339,117, same as the frozen close). `build_ga_feed_month.py` reads the month before in the new layout. |
 | KPI Nov | `scripts/build_kpi_nov_feed.py` | GA December now available against the November policy and targets (labelled). |
 | Tests | `scripts/audit_kpi_nov.js`, `scripts/render_check.js` | GA gap must equal the GA of shared DSE names; Profil Outlet check tolerates rows without GA of the running month. |
+
+## 8 Dec 2026: Data refresh D7, 3ID leading-zero ids
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | MOBII / MOBO / SALMO 202612 (7 Dec), PJP 7 Dec, ENDBAL 7 Dec, GA D1-D6 | Cut D7 (GA D6). |
+| Id format | `scripts/build_penjualan_feed.py`, `scripts/build_demand_feed.py` | 3ID ids padded with leading zeros in the new files are normalised; D1-D6 equals the 7 Dec publication exactly. |
+| GA note | `rguga_daily_outlet_inner_202612.csv` | 77% of December D1-D6 GA is bulk; without bulk +8.8% vs November. |
+| Test | `scripts/render_check.js` | KRO whitelist test picks a row with a brand id. |

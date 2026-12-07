@@ -305,7 +305,7 @@ state.gaBasis = 'outlet'; state.gaBrand = 'all'; state.gtDay = 0;
   for (const key of Object.keys(global.KRO_FEED.rows.reduce((a, r) => { Object.values(r.fl).forEach(l => l.forEach(f => { a[f] = 1; })); return a; }, {}))) { kroSet('sp', 'si', 'katalog'); state.kroFlag = key; check('kro/katalog/flag=' + key, VIEWS.mb_kro); }
   kroSet('sp', 'si', 'katalog'); state.kroSearch = 'cell'; state.kroPage = 3; check('kro/katalog/search-page3', VIEWS.mb_kro);
   // whitelist (ids resolved from rows and from the Retail slim file) and program modes
-  { global.KRO_SLIM = global.KRO_SLIM || []; const K = global.KRO_FEED, row = K.rows[10], sl = global.KRO_SLIM[5];
+  { global.KRO_SLIM = global.KRO_SLIM || []; const K = global.KRO_FEED, row = K.rows.slice(10).find(r => r.id && (r.id.IM3 || r.id['3ID'])), sl = global.KRO_SLIM[5];   // non-PJP rows without a brand id can sit at index 10
     const text = 'outlet_id,nama\n' + [row.id.IM3 || row.id['3ID'], sl && (sl[3] || sl[4]), 'ID-TIDAK-ADA-1'].filter(Boolean).map(x => x + ',x').join('\n');
     for (const [pr, me] of KRO_COMBOS) { kroSet(pr, me, 'katalog'); state.kroMode = 'wl'; state.kroWlText = text; state.kroWl = app.kroParseIds(text); check('kro/whitelist/' + pr + '-' + me, VIEWS.mb_kro); }
     if (app.kroParseIds(text).length !== 3) { failures++; console.log('✗ whitelist parse: ' + JSON.stringify(app.kroParseIds(text))); }
