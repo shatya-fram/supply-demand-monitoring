@@ -424,3 +424,8 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Id format | `scripts/build_penjualan_feed.py`, `scripts/build_demand_feed.py` | 3ID ids padded with leading zeros in the new files are normalised; D1-D6 equals the 7 Dec publication exactly. |
 | GA note | `rguga_daily_outlet_inner_202612.csv` | 77% of December D1-D6 GA is bulk; without bulk +8.8% vs November. |
 | Test | `scripts/render_check.js` | KRO whitelist test picks a row with a brand id. |
+
+## 9 Dec 2026: Data refresh D8
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | MOBII / MOBO / SALMO 202612 (8 Dec), PJP 8 Dec, ENDBAL 8 Dec, GA D1-D7 | Cut D8 (GA D7); D1-D7 identical to the 8 Dec publication; frozen periods untouched. |
