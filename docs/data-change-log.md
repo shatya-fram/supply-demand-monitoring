@@ -429,3 +429,8 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | December feeds | MOBII / MOBO / SALMO 202612 (8 Dec), PJP 8 Dec, ENDBAL 8 Dec, GA D1-D7 | Cut D8 (GA D7); D1-D7 identical to the 8 Dec publication; frozen periods untouched. |
+
+## 9 Dec 2026 (second run): GA Fav Locs revision
+| Scope | Source | Change |
+|---|---|---|
+| GA site / location basis | Fav Locs 202612 (9 Dec 08:31) | D1-D7 revised from 163,652 to 177,851 GA (late IM3 rows); cut stays D7 (D8 incomplete). GA tagging, Sell-In, Demand, PJP, ENDBAL unchanged. |
