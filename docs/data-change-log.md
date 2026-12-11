@@ -434,3 +434,8 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | GA site / location basis | Fav Locs 202612 (9 Dec 08:31) | D1-D7 revised from 163,652 to 177,851 GA (late IM3 rows); cut stays D7 (D8 incomplete). GA tagging, Sell-In, Demand, PJP, ENDBAL unchanged. |
+
+## 11 Dec 2026: Data refresh D10
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | MOBII / MOBO / SALMO 202612, PJP 9-10 Dec, ENDBAL 10 Dec, GA D1-D9 | Cut D10 (GA D9). Earlier days unchanged except SP Rp 0.1 jt and GA Fav Locs D1-D7 (+9,872). 64 new operator logins outside the master. Scorecard audit aligned with the app for a login with 0 planned outlet-days. Frozen periods untouched. |

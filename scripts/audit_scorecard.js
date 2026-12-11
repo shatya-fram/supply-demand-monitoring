@@ -44,7 +44,7 @@ function audit(scope) {
   const withD = ops.filter(d => d.in_master && dcell(d, 11, 0) > 0), n100 = withD.filter(d => dcell(d, 12, 1) >= dcell(d, 11, 0)).length;
   s = D.dse100.delta.match(/(\d+) \/ (\d+) DSE/); eq(scope, 'dse100', 'DSE 100% D-1', num(s[1]), n100); eq(scope, 'dse100', 'DSE dengan rencana D-1', num(s[2]), withD.length);
   // DSE identity: operators in the master vs logins that are not
-  const master = ops.filter(d => d.in_master).length, unm = ops.filter(d => !d.in_master).length; eq(scope, 'pjp_mtd', 'jumlah DSE terpetakan tampil', num((D.pjp_mtd.note.match(/(\d+) DSE terpetakan/) || [, 0])[1]), master); if (unm) eq(scope, 'pjp_mtd', 'login belum terpetakan tampil', num((D.pjp_mtd.note.match(/(\d+) login belum terpetakan/) || [, 0])[1]), unm);
+  const master = ops.filter(d => d.in_master).length, unm = ops.filter(d => !d.in_master && ent(d, 'entity_planned', 'planned_visits') > 0).length; /* as in the app: a login with no planned outlet-day (all its Hybrid stops credited to the IM3 login) is not listed */ eq(scope, 'pjp_mtd', 'jumlah DSE terpetakan tampil', num((D.pjp_mtd.note.match(/(\d+) DSE terpetakan/) || [, 0])[1]), master); if (unm) eq(scope, 'pjp_mtd', 'login belum terpetakan tampil', num((D.pjp_mtd.note.match(/(\d+) login belum terpetakan/) || [, 0])[1]), unm);
   // ---- KPI feed (OSA / SP target)
   const kd = K.dses.filter(d => inS(d.br, d.mc, d.hoa)), osa = kd.reduce((a, d) => a + d.osa_amt, 0), osaT = kd.reduce((a, d) => a + d.osa_tgt, 0), spT = kd.reduce((a, d) => a + d.sp_tgt, 0);
   const nOsa = kd.filter(d => d.osa_tgt > 0).length; eq(scope, 'osa_fm', 'jumlah DSE', num((D.osa_fm.note.match(/(\d+) DSE/) || [, 0])[1]), nOsa);
