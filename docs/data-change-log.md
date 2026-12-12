@@ -439,3 +439,8 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | December feeds | MOBII / MOBO / SALMO 202612, PJP 9-10 Dec, ENDBAL 10 Dec, GA D1-D9 | Cut D10 (GA D9). Earlier days unchanged except SP Rp 0.1 jt and GA Fav Locs D1-D7 (+9,872). 64 new operator logins outside the master. Scorecard audit aligned with the app for a login with 0 planned outlet-days. Frozen periods untouched. |
+
+## 12 Dec 2026: Data refresh D11
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | MOBII / MOBO / SALMO 202612, PJP 11 Dec, ENDBAL 11 Dec | Cut D11; GA unchanged at D9 (no new file). D1-D10 identical to the 11 Dec publication; frozen periods untouched. IM3 visit file carries Outer Jakarta / West Java rows, filtered by the builder. |
