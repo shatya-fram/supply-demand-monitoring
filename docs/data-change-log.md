@@ -444,3 +444,9 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | December feeds | MOBII / MOBO / SALMO 202612, PJP 11 Dec, ENDBAL 11 Dec | Cut D11; GA unchanged at D9 (no new file). D1-D10 identical to the 11 Dec publication; frozen periods untouched. IM3 visit file carries Outer Jakarta / West Java rows, filtered by the builder. |
+
+## 14 Dec 2026: Data refresh D13 (Sell-In, Demand only)
+| Scope | Source | Change |
+|---|---|---|
+| Sell-In, Demand | MOBII / MOBO / SALMO 202612 (13 Dec) | Cut D13; D1-D11 identical to the 12 Dec publication. |
+| PJP, ENDBAL, GA | no new file | PJP D11, ENDBAL 11 Dec, GA D9 unchanged; GA MSISDN CSVs missing from `raw/GA`, GA builders not run. Frozen periods untouched. |
