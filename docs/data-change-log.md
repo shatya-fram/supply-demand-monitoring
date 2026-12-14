@@ -450,3 +450,9 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 |---|---|---|
 | Sell-In, Demand | MOBII / MOBO / SALMO 202612 (13 Dec) | Cut D13; D1-D11 identical to the 12 Dec publication. |
 | PJP, ENDBAL, GA | no new file | PJP D11, ENDBAL 11 Dec, GA D9 unchanged; GA MSISDN CSVs missing from `raw/GA`, GA builders not run. Frozen periods untouched. |
+
+## 15 Dec 2026: Data refresh D14 (GA not updated)
+| Scope | Source | Change |
+|---|---|---|
+| Sell-In, Demand, PJP, ENDBAL | MOBII / MOBO / SALMO 202612 (14 Dec), PJP 14 Dec, ENDBAL 14 Dec | Cut D14; PJP 12 and 13 Dec n/a (no export). Demand and PJP D1-D13 / D1-D11 identical to the 14 Dec publication; Sell-In late revisions of Rp 0.08 jt. |
+| GA | none | GA CSVs still missing from `raw/GA`; GA feeds unchanged at D9. Frozen periods untouched. |
