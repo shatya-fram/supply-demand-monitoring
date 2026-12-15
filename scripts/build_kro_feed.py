@@ -185,7 +185,12 @@ def main():
 
     def add_only(x, kind):
         pk = "S:" + str(x["k"])
-        if pk in out or (x["b"], str(x["id"])) in bid:
+        if pk in out:    # same physical key already added from the other brand's row (a Hybrid outside the GA rows): keep its id too, or the second brand's volume is lost
+            if x["b"] not in out[pk]["ids"] and (x["b"], str(x["id"])) not in bid:
+                out[pk]["ids"][x["b"]] = str(x["id"])
+                bid[(x["b"], str(x["id"]))] = pk
+            return 0
+        if (x["b"], str(x["id"])) in bid:
             return 0
         out[pk] = {"k": pk, "t": "S", "ids": {x["b"]: str(x["id"])}, "n": x.get("n") or "", "mc": x.get("mc") or "", "br": (mi.get(x.get("mc") or "", {}) or {}).get("br", ""),
                    "dse": x.get("dse") or "", "sg": "", "kec": x.get("kec") or "", "site": x.get("site") or "", "s": [0] * 32, "o": [0] * 32, "bs": {"IM3": [0, 0], "3ID": [0, 0]}, "_" + kind: x}
