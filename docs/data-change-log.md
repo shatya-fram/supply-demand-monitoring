@@ -463,3 +463,4 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | December feeds | MOBII / MOBO / SALMO 202612, PJP 11-15 Dec, ENDBAL 15 Dec | Cut D15; PJP 12-13 Dec now available. Demand D1-D14 identical; Sell-In late revisions up to Rp 0.3 jt. GA unchanged at D9 (no CSV). |
 | KRO feed | builder fix | Hybrid outlets outside the GA rows keep both brand ids (8 outlets had lost demand volume). |
 | render_check | fix | `PER=fmnov` expects the November SP target (145,048). |
+| GA feeds (16 Dec, addendum) | rguga_daily_outlet_inner / favloc_inner 202612; November from the frozen close | GA cut D9 -> D13 (D14 held as incomplete); D1-D9 unchanged. |

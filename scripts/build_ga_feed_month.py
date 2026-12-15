@@ -77,9 +77,19 @@ if os.path.exists(_pi):
             return sum(1 for _ in _h) - 1
     if not os.path.exists(PREV_SRC) or 'ga_pairing_status' in _hdr(_pi) and (_rows(_pi) > _rows(PREV_SRC) or 'ga_brand' not in _hdr(PREV_SRC)):
         PREV_SRC, PREV_NEW = _pi, True
+TEMPLATE = 'data/archive/%04d-%02d/ga_feed.json.gz' % (py, pm)
+# Without the _inner_ file of the month before (16 Dec 2026: rguga_daily_outlet_inner_202611.csv gone from raw/GA, only the partial national export left)
+# the month before comes from the frozen close of that month (its running-month series, built from that very file); ids are re-mapped to the current master.
+PREV_ARCH = False
+if not PREV_NEW and os.path.exists(TEMPLATE):
+    _new_layout = True
+    if os.path.exists(PREV_SRC):
+        with open(PREV_SRC, encoding='utf-8') as _h:
+            _new_layout = 'ga_brand' not in _h.readline()
+    if _new_layout:
+        PREV_SRC, PREV_ARCH = TEMPLATE, True
 if not os.path.exists(PREV_SRC):
     raise SystemExit('File bulan sebelumnya tidak ada: ' + PREV_SRC)
-TEMPLATE = 'data/archive/%04d-%02d/ga_feed.json.gz' % (py, pm)
 if not os.path.exists(TEMPLATE):
     raise SystemExit('Feed GA bulan sebelumnya belum diarsipkan: ' + TEMPLATE + ' (jalankan scripts/archive_month_close.py)')
 PREV_DAYS, CUR_DAYS = calendar.monthrange(py, pm)[1], calendar.monthrange(cy, cm)[1]
@@ -128,7 +138,28 @@ print('[2/5] bulan sebelumnya', PREV_SRC)
 prev_other = {b: defaultdict(int) for b in ('IM3', '3ID')}
 prev_blank = {b: defaultdict(int) for b in ('IM3', '3ID')}
 n_prev = 0
-with open(PREV_SRC, encoding='utf-8') as f:
+if PREV_ARCH:
+    if TM['months']['cur'] != PREV_YM[:4] + '-' + PREV_YM[4:]:
+        raise SystemExit('Arsip GA ' + TEMPLATE + ' bukan bulan ' + PREV_YM)
+    for r in tpl['outlets']:
+        a = r.get('o') or []
+        if not a:
+            continue
+        b, oid = r['b'], nid(r['i'])
+        x = rec(key_of(b, oid), b, oid)
+        for i in range(0, len(a), 2):
+            x['s'][a[i]] += a[i + 1]
+            n_prev += a[i + 1]
+        x['n'] = x['n'] or r.get('n', '')
+        x['mc'] = x['mc'] or r.get('mc', '')
+        x['kk'] = x['kk'] or (loc_labels[r['lk']] if r.get('lk') is not None and r['lk'] < len(loc_labels) else '')
+        x['kec'] = x['kec'] or r.get('kec', '')
+        x['dse'] = x['dse'] or r.get('dse', '')
+    for dst, key in ((prev_blank, 'oct_blank'), (prev_other, 'oct_outside_ij')):
+        for b, days in ((TM.get('tag') or {}).get(key) or {}).items():
+            for d, q in days.items():
+                dst[b][int(d)] += q
+with open(os.devnull if PREV_ARCH else PREV_SRC, encoding='utf-8') as f:
     for r in csv.DictReader(f):
         if PREV_NEW:   # new layout: selling outlet = ga_pairing_id (VALID_ID only), outlets of Inner Jakarta only; name / micro cluster / DSE come from the archived feed of that month and the master
             b, d = r['brand'], int(r['ga_dt'][8:])
@@ -291,7 +322,7 @@ meta = {
             'oct_outside_ij': {}, 'oct_blank': {}, 'note': 'file bulan berjalan hanya memuat outlet Inner Jakarta: GA di tagging luar IJ dan tanpa ID tidak tersedia'},
     'loc_keys': loc_keys, 'target': TM.get('target'),
     'unpaired_ga_cur': unpaired,
-    'notes': ['Bulan berjalan dari rguga_daily_outlet_inner_%s.csv (outlet penjual = ga_pairing_id, VALID_ID saja); bulan sebelumnya dari rguga_daily_outlet_%s.csv (outlet di 36 MC IJ), basis yang sama.' % (CUR_YM, PREV_YM),
+    'notes': ['Bulan berjalan dari rguga_daily_outlet_inner_%s.csv (outlet penjual = ga_pairing_id, VALID_ID saja); bulan sebelumnya dari %s (outlet Inner Jakarta), basis yang sama.' % (CUR_YM, 'arsip penutupan ' + PREV_YM if PREV_ARCH else os.path.basename(PREV_SRC)),
               'Basis bulan sebelumnya di sini ~11%% di bawah feed penutupan %s (workbook Daily_RGUGA, view FM): lihat docs/assessments/ga_nov_scan_assessment.md bagian 2.' % PREV_YM,
               'Target GA per kecamatan (M2S) masih target bulan %s dan dibawa ke depan.' % (TM.get('target') or {}).get('month', ''),
               'Segmen PJP / NON / KAM dan lokasi outlet dibawa dari feed bulan sebelumnya; outlet baru: PJP bila punya DSE di master, selain itu NON.'],

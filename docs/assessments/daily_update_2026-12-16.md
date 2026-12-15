@@ -33,3 +33,19 @@ Owner instruction (16 Dec): run the refresh, commit and publish.
 
 ## Audits
 - Pass: SP, GA, KRO, consistency, scorecard, popups, KPI November, entity, DSE catalogue, period history, `render_check` live and `PER=fmnov`.
+
+## Addendum: GA to D13 (owner: "Check GA juga")
+- **Correction:** the statement above that no GA file arrived is wrong. `rguga_daily_outlet_inner_202612.csv` and `rguga_daily_favloc_inner_202612.csv` were in `raw/GA` since 06:14 (content dated 15 Dec 23:05-23:11, days D1-D14) and were missed by the morning scan.
+- `rguga_daily_outlet_inner_202611.csv` (the month before) is still not in `raw/GA`; only the partial national export (D1-D5 of 6 Nov) is there. `build_ga_feed_month.py` now takes the month before from the frozen November close (`data/archive/2026-11/ga_feed.json.gz`, built from that file) with ids re-mapped to the current master; November = 339,117 GA, equal to the close.
+- D14 (7,602 GA, 40% of the average day) is held back as incomplete by the builder rule: **cut D13**. D1-D9 are identical to the publication for both months.
+
+| GA (outlet tagging), D1-13 | MTD Des | LMTD Nov | Growth | FM Nov |
+|---|---|---|---|---|
+| IM3 | 153,938 | 69,633 | +121.1% | 183,924 |
+| 3ID | 93,186 | 40,425 | +130.5% | 155,193 |
+| IOH | 247,124 | 110,058 | +124.5% | 339,117 |
+| IOH without bulk (>= 150 per outlet-brand-day) | 83,062 | 69,278 | +19.9% | n/a |
+
+- Bulk is 164,062 of the 247,124 December GA (66%); November 40,780 of 110,058 (37%). Bulk stays counted (owner rule), shown with and without.
+- Site basis (Fav Locs): 2026-12-01..13, 307,416 GA at Inner Jakarta sites.
+- Audits and `render_check` (live and `PER=fmnov`) pass.
