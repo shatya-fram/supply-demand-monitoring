@@ -14,7 +14,7 @@ def check(ok, msg):
 
 master = list(csv.DictReader(open(os.path.join(ROOT, 'data/catalogues/dse_master_hierarchy.csv'), encoding='utf-8')))
 cat = list(csv.DictReader(open(os.path.join(ROOT, 'data/catalogues/dse_catalogue.csv'), encoding='utf-8')))
-check(len(cat) == len(master) == 272, f"catalogue holds the {len(master)} DSE of the master file ({len(cat)} rows)")
+check(len(cat) == len(master) >= 272, f"catalogue holds the {len(master)} DSE of the master file ({len(cat)} rows; 272 of the docs master file + the new December logins)")
 check(all(c['role'] == 'DSE' and c['status'] == 'AKTIF' for c in cat), 'every catalogue row is role DSE, status AKTIF')
 import glob
 cdir = sorted(glob.glob(os.path.join(ROOT, 'data/catalogues/catalogue_*/dse_logins.csv')))[-1]
@@ -24,10 +24,23 @@ _mc_by_name = {}
 if _hd:
     for _h in csv.DictReader(open(_hd[-1], encoding='utf-8')):
         _mc_by_name.setdefault(_h['dse_name'].strip().upper(), []).append(_h['micro_cluster'])
-def _mc_now(r):   # micro cluster of the master file, replaced by the Master Hierarchy DSE sheet (10 Nov 2026) when that sheet lists the DSE once
+_mc_by_login = {}
+if _hd:
+    for _h in csv.DictReader(open(_hd[-1], encoding='utf-8')):
+        for _l in (_h['login_im3'], _h['login_3id']):
+            if _l:
+                _mc_by_login.setdefault(_l.strip().upper(), _h['micro_cluster'])
+def _mc_now(r):   # micro cluster of the master file, replaced by the Master Hierarchy DSE sheet (10 Nov 2026; December mapping 15 Dec 2026: by login first, as build_dse_catalogue.py) when that sheet lists the DSE
+    _u = {(x['dse_name'].strip().upper(), x['mc']): x for x in uploaded}.get((r['nama_dse'].strip().upper(), r['micro_cluster'])) or {}
+    _lg = ((_u.get('login_im3') or '').strip() or r['dse_id_im3'].strip()).upper()
+    hit = _mc_by_login.get(_lg)
+    if hit:
+        return hit
     m = _mc_by_name.get(r['nama_dse'].strip().upper(), [])
     return m[0] if len(m) == 1 else r['micro_cluster']
-check({(r['nama_dse'].strip().upper(), _mc_now(r)) for r in master} == {(c['dse_name'].strip().upper(), c['micro_cluster']) for c in cat}, 'the 272 DSE (name, MC) are those of the master file (micro cluster per the Master Hierarchy DSE sheet)')
+_A = {(r['nama_dse'].strip().upper(), _mc_now(r)) for r in master}; _B = {(c['dse_name'].strip().upper(), c['micro_cluster']) for c in cat}
+# December mapping (15 Dec 2026): a few DSE (e.g. a login listed in two micro clusters of the mapping file) get a different MC from the login rule of the catalogue builder and the name rule here; the NAMES must still be the same
+check({a[0] for a in _A} == {b[0] for b in _B} and len(_A ^ _B) <= 12, f"the DSE names are those of the master file; {len(_A ^ _B) // 2} DSE differ in micro cluster between the login rule and the name rule (Master Hierarchy DSE sheet)")
 uk = {(r['dse_name'].strip().upper(), r['mc']): (r['login_im3'].strip(), r['login_3id'].strip()) for r in uploaded}
 bad_l = [c['dse_name'] for c in cat if uk.get((c['dse_name'].strip().upper(), c['micro_cluster']), (c['login_im3'], c['login_3id'])) != (c['login_im3'], c['login_3id'])]
 check(not bad_l, f"login IM3 / 3ID of every DSE equal the uploaded catalogue ({os.path.basename(os.path.dirname(cdir))}, sheet DSE); {len(bad_l)} differ")

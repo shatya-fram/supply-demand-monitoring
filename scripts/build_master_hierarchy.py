@@ -16,6 +16,12 @@ Flat outlet feed (owner, 24 Nov 2026; docs/assessments/master_hierarchy_18nov_as
 Outlet_category, coordinates) is applied as an OVERLAY on the workbook above when it is newer: CSO, MC, branch, category and coordinates of existing outlets are replaced, outlets of the feed that the
 workbook lacks are added, outlets missing from the feed are dropped (flag HILANG_DARI_HIERARKI downstream). The pairing (dual_brand) and the DSE roster (DSE sheet) still come from the workbook, completed by
 the numeric logins of data/catalogues/dse_target_202611.csv (userid_im3_file / userid_3id_file) that the DSE sheet lacks. 3ID outlet codes of the feed are zero padded: they are written without leading zeros.
+
+December mapping (owner, 15 Dec 2026; docs/assessments/dse_mapping_dec11_assessment.md): raw/Catalogue/mapping_outlet_to_dse_feedback_<date>.xlsb (one row per outlet, IM3 / 3ID id,
+Remark Outlet, DSE IM3 / 3ID Final, partner, micro cluster, branch, PJP_DESEMBER) is applied LAST: DSE code (CSO), MC, branch and partner of every outlet in the file are replaced, an outlet
+that the previous layers lack is added, an outlet that has a DSE in the previous layers and is not in the file loses it (the file is the December PJP list: non-PJP downstream), the
+pairing (dual_pairs.csv) is the Paired rows of the file and the DSE roster (dse_sheet.csv) is the login list of the file. A login that no catalogue knows is a NEW DSE named by its login
+(the MOBI operator name; no name in the file), flag login_baru = 1; the new DSE are appended to data/catalogues/dse_master_hierarchy.csv by add_roster_rows().
 """
 import csv, glob, json, os, re, sys
 from collections import Counter, defaultdict
@@ -123,6 +129,126 @@ def overlay_flat_feed(rows, path, rep):
     return out
 
 
+def find_dse_feedback(newer_than):
+    c = sorted(glob.glob(os.path.join(RAW, 'mapping_outlet_to_dse_feedback*.xlsb')), key=os.path.getmtime)
+    return c[-1] if c and os.path.getmtime(c[-1]) > os.path.getmtime(newer_than) else None
+
+
+def read_dse_feedback(path):
+    """Rows of the December mapping: dicts brand-neutral; a DSE code '0' = none. First row wins for an id that appears twice, preferring a row that has a DSE."""
+    S = read_sheets(path)
+    name = next((n for n, r in S.items() if r and len(r) > 100), None)
+    if not name:
+        sys.exit('DSE mapping feedback %s has no data sheet' % path)
+    T = table(S[name])
+    out = []
+    for r in T:
+        g = lambda k: ncode(r.get(k, ''))
+        li, l3 = g('DSE IM3 Final'), g('DSE 3ID Final')
+        out.append({'im3': nid(r.get('Outlet ID IM3', '')), 'id3': nid(r.get('Outlet ID 3ID', '')), 'remark': g('Remark Outlet'), 'li': '' if li in ('0', '0.0') else li,
+                    'l3': '' if l3 in ('0', '0.0') else l3, 'pt': g('PARTNER_TERRITORY'), 'mc': g('MICRO CLUSTER'), 'br': g('BRANCH')})
+    return out
+
+
+def overlay_dse_feedback(rows, fb, rep):
+    """rows = outlet_hierarchy rows (schema of outlet_hierarchy.csv); returns them after the December mapping."""
+    F = {}
+    for r in fb:
+        for brand, i, c in (('IM3', r['im3'], r['li']), ('3ID', r['id3'], r['l3'])):
+            if not i:
+                continue
+            k = (brand, i)
+            if k not in F or (c and not F[k]['cso']):
+                F[k] = {'cso': c, 'br': r['br'], 'mc': r['mc'], 'pt': r['pt']}
+    ch = {'cso_changed': 0, 'cso_gained': 0, 'cso_lost_not_in_file': 0, 'mc_changed': 0}
+    out, seen = [], set()
+    for r in rows:
+        k = (r[0], r[1])
+        if r[17] == 1 and k in F:
+            f = F[k]; seen.add(k)
+            new = list(r); new[3], new[4], new[6], new[9] = f['cso'], f['br'] or r[4], f['mc'] or r[6], f['pt'] or r[9]
+            if new[3] != r[3]:
+                ch['cso_changed'] += 1; ch['cso_gained'] += (not r[3]) and bool(new[3])
+            ch['mc_changed'] += new[6] != r[6]
+            out.append(new)
+        elif r[17] == 1 and r[3]:
+            new = list(r); new[3] = ''; ch['cso_lost_not_in_file'] += 1; out.append(new)
+        else:
+            out.append(r)
+    added = 0
+    for k, f in F.items():
+        if k in seen or any(x[0] == k[0] and x[1] == k[1] for x in ()):
+            continue
+        if k not in {(x[0], x[1]) for x in rows if x[17] == 1}:
+            out.append([k[0], k[1], '', f['cso'], f['br'], '', f['mc'], '', '', f['pt'], '', '', '', '', '', '', 1, 1]); added += 1
+    rep.update({'dse_feedback_outlets': len(F), 'dse_feedback_added': added, 'dse_feedback_changes': ch})
+    return out
+
+
+def feedback_pairs(fb):
+    """Paired rows of the December mapping as (id_im3, id_3id, cso_im3, cso_3id, check); check = '1' when both sides have the same DSE (3ID login = IM3 login + 3ID)."""
+    out = []
+    for r in fb:
+        if r['im3'] and r['id3']:
+            same = bool(r['li']) and (r['l3'] == r['li'] + '3ID' or r['l3'] == r['li'])
+            out.append((r['im3'], r['id3'], r['li'], r['l3'], '1' if same else ''))
+    # one 3ID per IM3 as one IM3 per 3ID (owner rule 10 Nov 2026): an IM3 id paired with several 3ID ids keeps the pair with the same DSE on both sides, then the lowest 3ID id; the others
+    # become single 3ID outlets (their DSE is kept by overlay_dse_feedback); 24 IM3 ids and 25 3ID ids of the 11 Dec file sit on two rows
+    by_i = {}
+    for t in out:
+        by_i.setdefault(t[0], []).append(t)
+    keep = []
+    for i, ts in by_i.items():
+        keep.append(sorted(ts, key=lambda t: (t[4] != '1', t[1]))[0])
+    return keep
+
+
+def feedback_roster(fb):
+    """DSE rows of the December mapping in the schema of the DSE sheet (one row per IM3 / 3ID login pair of an MC)."""
+    g = {}
+    for r in fb:
+        li, l3 = r['li'], r['l3']
+        if not (li or l3):
+            continue
+        k = (li, l3, r['mc'])
+        x = g.setdefault(k, {'Branch Name': r['br'], 'Micro Cluster Name': r['mc'], 'Partner Territory Name': r['pt'], 'USERID_IM3': li, 'USERID_3ID': l3, 'dual': 0, 'si': 0, 's3': 0})
+        if r['im3'] and r['id3']:
+            x['dual'] += 1
+        elif r['im3']:
+            x['si'] += 1
+        else:
+            x['s3'] += 1
+    out = []
+    for x in g.values():
+        tot = x['dual'] + x['si'] + x['s3']
+        out.append({**{k: x[k] for k in ('Branch Name', 'Micro Cluster Name', 'Partner Territory Name', 'USERID_IM3', 'USERID_3ID')}, 'DUAL BRAND_2': x['dual'], 'SINGLE IM3': x['si'], 'SINGLE 3ID': x['s3'],
+                    'TOTAL': tot, '% ACH DUAL BRAND': round(x['dual'] / tot, 4) if tot else 0})
+    return out
+
+
+def add_roster_rows(out_dir):
+    """New DSE of dse_sheet.csv (login_baru = 1 and named by the login) -> appended to data/catalogues/dse_master_hierarchy.csv (idempotent), so the visits feed, DSE catalogue and KPI feed see them as DSE."""
+    rp = os.path.join(CAT, 'dse_master_hierarchy.csv')
+    if not os.path.exists(rp):
+        return 0
+    rows = list(csv.DictReader(open(rp, encoding='utf-8')))
+    have = {r['dse_id_im3'].strip().upper() for r in rows} | {r['dse_id_3id'].strip().upper() for r in rows}
+    hoa, dso = {}, {}
+    for r in rows:
+        hoa.setdefault(r['micro_cluster'], r['nama_hoa']); dso.setdefault(r['micro_cluster'], r['nama_dso'])
+    n = 0
+    with open(rp, 'a', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        for r in csv.DictReader(open(os.path.join(out_dir, 'dse_sheet.csv'), encoding='utf-8')):
+            li = r['login_im3'].strip()
+            if r['login_baru'] != '1' or not li or li.upper() in have or r['dse_name'].strip().upper() != li.upper():
+                continue
+            br = 'BEKASI' if r['branch'] == 'KOTA BEKASI' else r['branch']
+            w.writerow(['INNER JAKARTA', br, hoa.get(r['micro_cluster'], ''), r['micro_cluster'], dso.get(r['micro_cluster'], ''), li, '', li, r['login_3id'].strip(), '', '', '', '', ''])
+            have.add(li.upper()); n += 1
+    return n
+
+
 def main():
     path = find_workbook()
     S = read_sheets(path)
@@ -159,12 +285,17 @@ def main():
     flat = find_flat_feed(path)
     if flat:
         rows = overlay_flat_feed(rows, flat, rep)
+    dfb_path = find_dse_feedback(flat or path)
+    dfb = read_dse_feedback(dfb_path) if dfb_path else None
+    if dfb:
+        rows = overlay_dse_feedback(rows, dfb, rep)
+        rep['dse_feedback'] = os.path.basename(dfb_path)
     with open(os.path.join(out, 'outlet_hierarchy.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['brand', 'outlet_id', 'outlet_name', 'cso_code', 'branch', 'sub_area', 'micro_cluster', 'mpc_name', 'mpc_code', 'partner_territory', 'kecamatan', 'category', 'lat', 'long', 'org_group', 'dual_check', 'dup_count', 'primary'])
         w.writerows(rows)
     # dual pairs
-    pairs = [(nid(r['Outlet Code']), nid(r['Outlet Code_2']), ncode(r['CSO Code']), ncode(r['cso_code']), ncode(r['CHECK'])) for r in T['dual_brand']]
+    pairs = feedback_pairs(dfb) if dfb else [(nid(r['Outlet Code']), nid(r['Outlet Code_2']), ncode(r['CSO Code']), ncode(r['cso_code']), ncode(r['CHECK'])) for r in T['dual_brand']]
     c_i, c_t = Counter(p[0] for p in pairs), Counter(p[1] for p in pairs)
     with open(os.path.join(out, 'dual_pairs.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
@@ -187,11 +318,18 @@ def main():
             for k in ('login_im3', 'login_3id'):
                 if r.get(k):
                     names.setdefault(ncode(r[k]).upper(), r['dse_name'])
+    tgt_p = os.path.join(CAT, 'dse_target_202611.csv')     # numeric logins of the November DSE target file name their DSE (owner 18 Nov 2026)
+    if os.path.exists(tgt_p):
+        for r in csv.DictReader(open(tgt_p, encoding='utf-8')):
+            for k in ('userid_im3_file', 'userid_3id_file'):
+                if r.get(k):
+                    names.setdefault(ncode(r[k]).upper(), r['dse_name'])
     new_logins, assumed = [], {}
     # persons of the DSE catalogue whose logins are no longer in the DSE sheet ("gone"); a new login in the same micro cluster is assumed to replace the single gone person there
     # (owner question 4 of 10 Nov 2026 is open: the assumption is flagged DSE_BARU_LOGIN and listed in report.json; edit dse_login_replacement.csv to override)
     sheet_logins = set()
-    for r in T['DSE']:
+    dse_rows = feedback_roster(dfb) if dfb else T['DSE']
+    for r in dse_rows:
         sheet_logins.add(ncode(r['USERID_IM3']).upper()); sheet_logins.add(ncode(r['USERID_3ID']).upper())
     gone = defaultdict(list)
     cat_p = os.path.join(CAT, 'dse_catalogue.csv')
@@ -207,14 +345,14 @@ def main():
     with open(os.path.join(out, 'dse_sheet.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['branch', 'micro_cluster', 'partner_territory', 'login_im3', 'login_3id', 'dse_name', 'dual', 'single_im3', 'single_3id', 'total', 'pct_dual', 'login_baru'])
-        for r in T['DSE']:
+        for r in dse_rows:
             li, l3 = ncode(r['USERID_IM3']), ncode(r['USERID_3ID'])
             if l3 in ('0', '0.0'):
                 l3 = li + '3ID' if re.match(r'^\d+$', li) else ''     # the sheet leaves the 3ID login blank for new logins: it is the IM3 login + 3ID (the form used on the outlet rows)
             nm = names.get(li.upper()) or names.get(l3.upper())
             if not nm:
                 cand = gone.get(r['Micro Cluster Name'], [])
-                nm = override.get(li.upper()) or (cand[0] if len(cand) == 1 else 'DSE BARU ' + li)
+                nm = override.get(li.upper()) or (li if dfb else (cand[0] if len(cand) == 1 else 'DSE BARU ' + li))     # December mapping: a new login is a new DSE named by its login (no assumed replacement)
                 new_logins.append(li)
                 assumed[li] = nm
             w.writerow([r['Branch Name'], r['Micro Cluster Name'], r['Partner Territory Name'], li, l3, nm, r['DUAL BRAND_2'], r['SINGLE IM3'], r['SINGLE 3ID'], r['TOTAL'], r['% ACH DUAL BRAND'], '1' if li in assumed else ''])
@@ -238,6 +376,8 @@ def main():
     rep['dse_new_logins_without_name'] = new_logins
     rep['dse_new_login_assumed_replacement'] = assumed
     rep['outlets_with_cso'] = sum(1 for r in rows if r[3])
+    if dfb:
+        rep['roster_rows_added'] = add_roster_rows(out)
     json.dump(rep, open(os.path.join(out, 'report.json'), 'w'), indent=2)
     print(os.path.relpath(out, ROOT), rep)
 

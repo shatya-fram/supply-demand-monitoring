@@ -355,6 +355,36 @@ def main():
                 else:
                     tgt[k] = {**d, 'sp': list(d['sp']), 'osa': list(d['osa'])}
 
+    # December 2026 rotation (owner request 15 Dec 2026; docs/assessments/dse_mapping_dec11_assessment.md): the target rows of DSE who left the roster (orphans) are inherited by the roster DSE
+    # of the same MC that have no target row (the new logins), shared equally, so the region target stays whole until the December targets are issued (the November file is carried forward)
+    tgt_seat = []
+    if tgt_orphans:
+        _free = defaultdict(list)
+        for k_, e_ in roster.items():
+            if k_ not in tgt:
+                _free[max(e_['mc'], key=e_['mc'].get)].append(k_)
+        _pool = defaultdict(list)
+        for o_ in tgt_orphans:
+            _pool[o_['mc']].append(o_)
+        _src = {norm(x['n']): x for x in json.load(open(TF, encoding='utf-8'))['dses']}
+        for mc_, os_ in _pool.items():
+            ks_ = _free.get(mc_) or []
+            if not ks_:
+                continue
+            for o_ in os_:
+                d_ = _src[norm(o_['n'])]
+                for k_ in ks_:
+                    sh_ = 1.0 / len(ks_)
+                    cur_ = tgt.get(k_)
+                    part_ = {**d_, 'sp': [x * sh_ for x in d_['sp']], 'osa': [x * sh_ for x in d_['osa']]}
+                    if cur_:
+                        for fld in ('sp', 'osa'):
+                            cur_[fld] = [a_ + b_ for a_, b_ in zip(cur_[fld], part_[fld])]
+                    else:
+                        tgt[k_] = part_
+                tgt_seat.append({'from': o_['n'], 'mc': mc_, 'to': [roster[k_]['name'] for k_ in ks_], 'sp': o_['sp'], 'osa': o_['osa']})
+        _moved = {x['from'] for x in tgt_seat}
+        tgt_orphans = [o_ for o_ in tgt_orphans if o_['n'] not in _moved]
     rows = []
     for k, e in roster.items():
         br = max(e['br'], key=e['br'].get)

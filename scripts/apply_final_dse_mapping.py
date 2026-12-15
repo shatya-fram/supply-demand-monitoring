@@ -100,6 +100,10 @@ def overlay_hierarchy(outlets, rep, canon):
     if not hd or not OVERLAY_HIERARCHY:
         return outlets
     H = {(r['brand'], r['outlet_id']): r for r in read_csv(os.path.join(hd, 'outlet_hierarchy.csv')) if r['primary'] == '1'}
+    try:
+        dec_map = bool(json.load(open(os.path.join(hd, 'report.json'))).get('dse_feedback'))
+    except (OSError, ValueError):
+        dec_map = False
     pairs = read_csv(os.path.join(hd, 'dual_pairs.csv'))
     names, new_codes = {}, set()
     for r in read_csv(os.path.join(hd, 'dse_sheet.csv')):
@@ -209,7 +213,8 @@ def overlay_hierarchy(outlets, rep, canon):
             cso_3 = ''
         labels = [g for g in (groups.get(('IM3', a)) if a else None, groups.get(('3ID', b)) if b else None) if g]
         has_cso = bool(cso_i or cso_3)
-        pjp = has_cso and not (labels and all(g == 'NON' for g in labels) and (ni or n3) not in non_ignored)
+        # December mapping (owner, 15 Dec 2026): the mapping file IS the December PJP list (PJP_DESEMBER), so the November NON label no longer removes an outlet from PJP
+        pjp = has_cso and (dec_map or not (labels and all(g == 'NON' for g in labels) and (ni or n3) not in non_ignored))
         manual = bool(manual_non and ((a and a in manual_non) or (b and b in manual_non)))     # owner list data/catalogues/nonpjp_manual.csv (11 Nov 2026)
         if manual and pjp:
             pjp = False; add_flag(r, 'NON_PJP_MANUAL'); rep['hier_non_pjp_manual'] = rep.get('hier_non_pjp_manual', 0) + 1
