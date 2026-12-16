@@ -52,7 +52,8 @@ def main():
     hdirs = sorted(glob.glob(os.path.join(CAT, 'master_hierarchy_[0-9]*', 'dse_sheet.csv')))
     sheet_mc = {}
     if hdirs:
-        for h_ in csv.DictReader(open(hdirs[-1], encoding='utf-8')):
+        # a login listed in several micro clusters (stray outlets of the December mapping): the row with the most outlets wins (read in ascending order, last one stays)
+        for h_ in sorted(csv.DictReader(open(hdirs[-1], encoding='utf-8')), key=lambda h: float(h.get('total') or 0)):
             for lg in (h_['login_im3'], h_['login_3id']):
                 if lg:
                     sheet_mc[lg.strip().upper()] = (h_['micro_cluster'], 'BEKASI' if h_['branch'] == 'KOTA BEKASI' else h_['branch'])
@@ -78,6 +79,19 @@ def main():
         dse.append({'pid': pid_of.get(key) or _name_pid.get(key[0], ''), 'n': (c.get('dse_name') or r['nama_dse']).strip(), 'im3': im3, 'id3': id3, 'br': r['branch'], 'mc': r['micro_cluster'],
                     'dso': r['nama_dso'], 'hoa': hoa_of_mc.get(r['micro_cluster'], r['nama_hoa']), 'outlets': outlets.get(key, 0), 'role': 'DSE', 'status': 'AKTIF', 'dup': name_count[up(r['nama_dse'])] > 1,
                     'src': 'catalogue' if c and (c.get('login_im3') or c.get('login_3id')) else 'master', 'old_im3': r['dse_id_im3'].strip(), 'old_3id': r['dse_id_3id'].strip()})
+    # a unique name is one DSE whatever the micro cluster of its outlets (two logins of one person, e.g. Herry Apriyanto): outlets = all of them, micro cluster = where most of them are
+    by_name = {}
+    for r_ in terr:
+        if r_['dse_name'] and up(r_['dse_name']) not in ('UNASSIGNED', '0', '0.0'):
+            by_name.setdefault(up(r_['dse_name']), Counter())[(r_['micro_cluster'], r_['branch'])] += 1
+    for x in dse:
+        c_ = by_name.get(up(x['n']))
+        if x['dup'] or not c_:
+            continue
+        (mc_, br_), _n = max(c_.items(), key=lambda kv: (kv[1], kv[0][0] == x['mc']))
+        x['outlets'] = sum(c_.values())
+        if mc_ != x['mc']:
+            x['mc'], x['br'], x['dso'], x['hoa'] = mc_, br_, dso_of_mc.get(mc_, x['dso']), hoa_of_mc.get(mc_, x['hoa'])
     dse.sort(key=lambda x: (x['br'], x['mc'], x['n']))
     pt = []
     for d in V['dses']:

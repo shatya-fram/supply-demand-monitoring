@@ -26,7 +26,7 @@ if _hd:
         _mc_by_name.setdefault(_h['dse_name'].strip().upper(), []).append(_h['micro_cluster'])
 _mc_by_login = {}
 if _hd:
-    for _h in csv.DictReader(open(_hd[-1], encoding='utf-8')):
+    for _h in sorted(csv.DictReader(open(_hd[-1], encoding='utf-8')), key=lambda h: -float(h.get('total') or 0)):
         for _l in (_h['login_im3'], _h['login_3id']):
             if _l:
                 _mc_by_login.setdefault(_l.strip().upper(), _h['micro_cluster'])
@@ -38,9 +38,22 @@ def _mc_now(r):   # micro cluster of the master file, replaced by the Master Hie
         return hit
     m = _mc_by_name.get(r['nama_dse'].strip().upper(), [])
     return m[0] if len(m) == 1 else r['micro_cluster']
+from collections import Counter
+_terr = list(csv.DictReader(open(os.path.join(ROOT, 'data/catalogues/territory_management_master.csv'), encoding='utf-8')))
+_out = {}
+for _r in _terr:
+    if _r['dse_name'] and _r['dse_name'].strip().upper() not in ('UNASSIGNED', '0', '0.0'):
+        _out.setdefault(_r['dse_name'].strip().upper(), Counter())[_r['micro_cluster']] += 1
+_names = Counter(r['nama_dse'].strip().upper() for r in master)
 _A = {(r['nama_dse'].strip().upper(), _mc_now(r)) for r in master}; _B = {(c['dse_name'].strip().upper(), c['micro_cluster']) for c in cat}
-# December mapping (15 Dec 2026): a few DSE (e.g. a login listed in two micro clusters of the mapping file) get a different MC from the login rule of the catalogue builder and the name rule here; the NAMES must still be the same
-check({a[0] for a in _A} == {b[0] for b in _B} and len(_A ^ _B) <= 12, f"the DSE names are those of the master file; {len(_A ^ _B) // 2} DSE differ in micro cluster between the login rule and the name rule (Master Hierarchy DSE sheet)")
+# a unique name with outlets sits in the micro cluster holding most of its outlets and carries all of them
+_multi = {c['dse_name']: (c['micro_cluster'], c['outlets']) for c in cat if _names[c['dse_name'].strip().upper()] == 1 and c['dse_name'].strip().upper() in _out
+          and (_out[c['dse_name'].strip().upper()][c['micro_cluster']] != max(_out[c['dse_name'].strip().upper()].values()) or int(c['outlets']) != sum(_out[c['dse_name'].strip().upper()].values()))}
+check(not _multi, f"micro cluster and outlet count of every DSE follow the outlet master; {len(_multi)} differ {list(_multi.items())[:5]}")
+_has = {n for n in _out if _names[n] == 1}
+check({a[0] for a in _A} == {b[0] for b in _B} and {a for a in _A if a[0] not in _has} == {b for b in _B if b[0] not in _has}, "names, and micro cluster of the DSE without outlets (or sharing a name), are those of the master file / Master Hierarchy DSE sheet")
+_tot = sum(int(c['outlets']) for c in cat); _pjp = sum(sum(v.values()) for v in _out.values())
+check(_tot == _pjp, f"outlets of the catalogue ({_tot:,}) = outlets with a DSE in the outlet master ({_pjp:,})")
 uk = {(r['dse_name'].strip().upper(), r['mc']): (r['login_im3'].strip(), r['login_3id'].strip()) for r in uploaded}
 bad_l = [c['dse_name'] for c in cat if uk.get((c['dse_name'].strip().upper(), c['micro_cluster']), (c['login_im3'], c['login_3id'])) != (c['login_im3'], c['login_3id'])]
 check(not bad_l, f"login IM3 / 3ID of every DSE equal the uploaded catalogue ({os.path.basename(os.path.dirname(cdir))}, sheet DSE); {len(bad_l)} differ")

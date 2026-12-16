@@ -58,3 +58,9 @@ Kode: `build_master_hierarchy.py` (lapisan Desember: kode DSE, MC, branch, partn
 * **Audit**: `audit_kro.js` masih 4 selisih kecil (SP MTD feed 260,330 vs sumber 260,335; Voucher sell-out Rp 0.28 jt dari Rp 16.8 M; SSO), pola selisih kecil yang sudah pernah ada; belum dilacak penyebab pastinya.
 * 1,169 outlet PJP lama yang tidak ada di file menjadi non-PJP (asumsi: file = daftar PJP Desember lengkap).
 * Nama 34 DSE baru, serta nama DSO per MC yang berubah (DSO tetap dari master), perlu dikirim pemilik.
+
+## Koreksi 16 Des 2026: jumlah outlet yang keluar dari PJP
+
+Angka **1,169** di §1, §4 dan §6 **salah**. Dihitung ulang terhadap master sebelum perubahan: **544 outlet** yang sebelumnya ber-DSE tidak punya satu id pun di file Desember (750 baris per brand, `cso_lost_not_in_file` di `report.json`); 133 di antaranya milik DSE yang keluar dari roster. Hasil penerapan (PJP 14,958) tidak berubah.
+
+Usulan pengganti per outlet (belum diterapkan): `data/catalogues/dse_replacement_proposal_dec2026.csv` (415 dari pengunjung Desember, 118 DSE terdekat di MC yang sama, 11 tanpa koordinat).
