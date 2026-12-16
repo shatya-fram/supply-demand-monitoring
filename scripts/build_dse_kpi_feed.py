@@ -338,7 +338,11 @@ def main():
     if os.path.exists(TF):
         for d in json.load(open(TF, encoding='utf-8'))['dses']:
             tgt_rows += 1
-            k = code_to_key.get(norm(d['id'])) or code_to_key.get(norm(d['id3'])) or norm(d['n'])
+            k = code_to_key.get(norm(d['id'])) or code_to_key.get(norm(d['id3']))
+            if not k:                             # by name only inside the same MC: a name can reappear on another person elsewhere (ALFIAN FARDIANSYAH, SUSANTO; 16 Dec 2026)
+                k = norm(d['n'])
+                if k in roster and d['mc'] not in roster[k]['mc']:
+                    k = ''
             if k not in roster:
                 # a temporary login (data/catalogues/dse_login_sementara.csv) is a target row whose DSE is not in the outlet master under that login:
                 # the target goes to the owner named there (when there is exactly one), so the region target stays whole; flagged in the audit

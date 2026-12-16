@@ -296,7 +296,7 @@ if os.path.exists(DSE_MASTER_PATH):
             _mc, _br, _dso = r["micro_cluster"].strip(), r["branch"].strip(), r["nama_dso"].strip()
             _hit = _sheet_mc.get(norm_id(r["dse_id_im3"]).upper()) or _sheet_mc.get(norm_id(r["dse_id_3id"]).upper())
             _nm_hit = _sheet_mc.get("N:" + r["nama_dse"].strip().upper(), [])
-            if not _hit and len(_nm_hit) == 1:                    # a DSE whose login changed in the catalogue: matched by name (unique names only)
+            if not _hit and len(_nm_hit) == 1 and sum(1 for x in _rows0 if x["nama_dse"].strip().upper() == r["nama_dse"].strip().upper()) == 1:      # a DSE whose login changed in the catalogue: matched by name (names unique in the sheet and in the roster only)
                 _hit = _nm_hit[0]
             if _hit and _hit[0] != _mc:
                 _mc, _br, _dso = _hit[0], _hit[1], _dso_of_mc.get(_hit[0], _dso)

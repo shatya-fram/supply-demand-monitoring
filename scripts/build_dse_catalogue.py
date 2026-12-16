@@ -67,7 +67,7 @@ def main():
     for r in master:
         c0 = cat_by.get((up(r['nama_dse']), r['micro_cluster'])) or {}
         lg = ((c0.get('login_im3') or '').strip() or r['dse_id_im3'].strip()).upper()
-        hit = sheet_mc.get(lg) or (sheet_mc.get('N:' + up(r['nama_dse'])) or [None])[0] if len(sheet_mc.get('N:' + up(r['nama_dse']), [])) == 1 or lg in sheet_mc else None
+        hit = sheet_mc.get(lg) or (sheet_mc.get('N:' + up(r['nama_dse'])) or [None])[0] if (len(sheet_mc.get('N:' + up(r['nama_dse']), [])) == 1 and name_count[up(r['nama_dse'])] == 1) or lg in sheet_mc else None      # never by name when two people share it (SUSANTO)
         if hit and hit[0] != r['micro_cluster']:
             r['micro_cluster'], r['branch'] = hit
             r['nama_dso'] = dso_of_mc.get(r['micro_cluster'], r['nama_dso'])
@@ -76,7 +76,7 @@ def main():
         key = (up(r['nama_dse']), r['micro_cluster'])
         c = cat_by.get(key) or {}
         im3, id3 = (c.get('login_im3') or '').strip() or r['dse_id_im3'].strip(), (c.get('login_3id') or '').strip() or r['dse_id_3id'].strip()
-        dse.append({'pid': pid_of.get(key) or _name_pid.get(key[0], ''), 'n': (c.get('dse_name') or r['nama_dse']).strip(), 'im3': im3, 'id3': id3, 'br': r['branch'], 'mc': r['micro_cluster'],
+        dse.append({'pid': pid_of.get(key) or (_name_pid.get(key[0], '') if name_count[key[0]] == 1 else ''), 'n': (c.get('dse_name') or r['nama_dse']).strip(), 'im3': im3, 'id3': id3, 'br': r['branch'], 'mc': r['micro_cluster'],
                     'dso': r['nama_dso'], 'hoa': hoa_of_mc.get(r['micro_cluster'], r['nama_hoa']), 'outlets': outlets.get(key, 0), 'role': 'DSE', 'status': 'AKTIF', 'dup': name_count[up(r['nama_dse'])] > 1,
                     'src': 'catalogue' if c and (c.get('login_im3') or c.get('login_3id')) else 'master', 'old_im3': r['dse_id_im3'].strip(), 'old_3id': r['dse_id_3id'].strip()})
     # a unique name is one DSE whatever the micro cluster of its outlets (two logins of one person, e.g. Herry Apriyanto): outlets = all of them, micro cluster = where most of them are

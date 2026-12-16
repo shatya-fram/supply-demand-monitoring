@@ -27,6 +27,7 @@
   "pairs": 8779,
   "pairs_check1": 6769,
   "id3_in_several_pairs": 10,
+  "dse_names_file": "CATALAGUE_INNER_202612.xlsb",
   "dse_alias_logins_from_target_file": [
     [
       "2613051872",
@@ -208,5 +209,9 @@
   "dse_new_logins_without_name": [],
   "dse_new_login_assumed_replacement": {},
   "outlets_with_cso": 23784,
-  "roster_rows_added": 0
+  "roster_rows_added": 0,
+  "roster_names_synced": {
+    "renamed": [],
+    "added": []
+  }
 }

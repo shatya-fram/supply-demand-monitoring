@@ -37,7 +37,7 @@ def _mc_now(r):   # micro cluster of the master file, replaced by the Master Hie
     if hit:
         return hit
     m = _mc_by_name.get(r['nama_dse'].strip().upper(), [])
-    return m[0] if len(m) == 1 else r['micro_cluster']
+    return m[0] if len(m) == 1 and sum(1 for x in master if x['nama_dse'].strip().upper() == r['nama_dse'].strip().upper()) == 1 else r['micro_cluster']
 from collections import Counter
 _terr = list(csv.DictReader(open(os.path.join(ROOT, 'data/catalogues/territory_management_master.csv'), encoding='utf-8')))
 _out = {}
@@ -59,13 +59,17 @@ bad_l = [c['dse_name'] for c in cat if uk.get((c['dse_name'].strip().upper(), c[
 check(not bad_l, f"login IM3 / 3ID of every DSE equal the uploaded catalogue ({os.path.basename(os.path.dirname(cdir))}, sheet DSE); {len(bad_l)} differ")
 diff = sum(1 for c in cat if (c['login_im3'], c['login_3id']) != (c['master_file_login_im3'], c['master_file_login_3id']))
 print(f"  note: {diff} DSE carry a catalogue login that differs from the master file (e.g. Sulendra, Junita Riana)")
-check(all(c['person_id'] for c in cat), 'every DSE is matched to a person id of the visits feed')
+# a DSE whose login now belongs to somebody else (dse_names.csv pindah_dari) and who has no outlet and no activity is listed without a person id (16 Dec 2026)
+_moved = {r['pindah_dari'].strip().upper() for r in csv.DictReader(open(os.path.join(ROOT, 'data/catalogues/dse_names.csv'), encoding='utf-8')) if r['pindah_dari']}
+_nopid = [c['dse_name'] for c in cat if not c['person_id'] and not (int(c['outlets']) == 0 and c['dse_name'].strip().upper() in _moved)]
+check(not _nopid, f"every DSE is matched to a person id of the visits feed (except replaced DSE without outlets or activity); {_nopid}")
 s = open(os.path.join(ROOT, 'website/data/dse_visits_feed.js'), encoding='utf-8').read()
 V = json.loads(s[s.index('{'):s.rindex('}') + 1])
-pids = {c['person_id'] for c in cat}
+pids = {c['person_id'] for c in cat if c['person_id']}
 inm = {d['person_id'] for d in V['dses'] if d['in_master']}
 check(inm == pids, f"visits feed in_master persons = catalogue ({len(inm)})")
 check(all(d['role'] == ('DSE' if d['in_master'] else 'PROMOTOR TOKO') for d in V['dses']), 'visits feed role: DSE in the master, PROMOTOR TOKO otherwise')
 pt = list(csv.DictReader(open(os.path.join(ROOT, 'data/catalogues/promotor_toko.csv'), encoding='utf-8')))
-check(len(pt) + len(cat) == len(V['dses']), f"DSE {len(cat)} + PROMOTOR TOKO {len(pt)} = all {len(V['dses'])} operators of the visits feed")
+_idle = sum(1 for c in cat if not c['person_id'])
+check(len(pt) + len(cat) - _idle == len(V['dses']), f"DSE {len(cat)} (of which {_idle} replaced, without activity) + PROMOTOR TOKO {len(pt)} = all {len(V['dses'])} operators of the visits feed")
 sys.exit(1 if bad else 0)

@@ -28,6 +28,7 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from xlsb_reader import read_sheets  # noqa: E402
+import dse_names  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAT = os.path.join(ROOT, 'data', 'catalogues')
@@ -226,6 +227,38 @@ def feedback_roster(fb):
     return out
 
 
+def sync_roster_names():
+    """dse_master_hierarchy.csv follows dse_names.csv: a row named by its login (or whose login now belongs to somebody else) takes the catalogue name; a person who received a login
+    of a DSE that keeps their own roster row (November target-file alias) is appended as a new DSE. Rows are never removed, so person ids stay. Idempotent."""
+    rp = os.path.join(CAT, 'dse_master_hierarchy.csv')
+    with open(rp, encoding='utf-8', newline='') as f:
+        eol = '\r\n' if f.readline().endswith('\r\n') else '\n'
+        f.seek(0)
+        rd = csv.DictReader(f); fields = rd.fieldnames; rows = list(rd)
+    names = dse_names.load()
+    ren, added, done = [], [], set()
+    for r in rows:
+        for lg in (dse_names.norm(r['dse_id_im3']), dse_names.norm(r['dse_id_3id'])):
+            n = names.get(lg)
+            if n and lg:
+                done.add(n['login_im3'])
+                if r['nama_dse'] != n['dse_name'] and (dse_names.norm(r['nama_dse']) == lg or not dse_names.same_person(r['nama_dse'], n['dse_name'])):
+                    ren.append((r['nama_dse'], n['dse_name'])); r['nama_dse'] = n['dse_name']
+                break
+    by_mc = {r['micro_cluster']: r for r in rows}
+    for n in {n['login_im3']: n for n in names.values()}.values():
+        if n['login_im3'] in done or not n['pindah_dari']:
+            continue
+        t = by_mc.get(n['micro_cluster'], {})
+        rows.append({**{k: '' for k in fields}, 'region': 'INNER JAKARTA', 'branch': t.get('branch', ''), 'nama_hoa': t.get('nama_hoa', ''), 'micro_cluster': n['micro_cluster'],
+                     'nama_dso': t.get('nama_dso', ''), 'nama_dse': n['dse_name'], 'dse_id_im3': n['login_im3'], 'dse_id_3id': n['login_3id']})
+        added.append(n['dse_name'])
+    if ren or added:
+        with open(rp, 'w', newline='', encoding='utf-8') as f:
+            w = csv.DictWriter(f, fields, lineterminator=eol); w.writeheader(); w.writerows(rows)
+    return {'renamed': ren, 'added': added}
+
+
 def add_roster_rows(out_dir):
     """New DSE of dse_sheet.csv (login_baru = 1 and named by the login) -> appended to data/catalogues/dse_master_hierarchy.csv (idempotent), so the visits feed, DSE catalogue and KPI feed see them as DSE."""
     rp = os.path.join(CAT, 'dse_master_hierarchy.csv')
@@ -324,6 +357,11 @@ def main():
             for k in ('userid_im3_file', 'userid_3id_file'):
                 if r.get(k):
                     names.setdefault(ncode(r[k]).upper(), r['dse_name'])
+    # monthly catalogue sheet DSE (owner, 16 Dec 2026): its names win over every earlier source (scripts/dse_names.py)
+    prev_names = dict(names)
+    rep['dse_names_file'] = dse_names.build(lambda lg: prev_names.get(lg, ''))
+    for lg, r in dse_names.load().items():
+        names[lg] = r['dse_name']
     new_logins, assumed = [], {}
     # persons of the DSE catalogue whose logins are no longer in the DSE sheet ("gone"); a new login in the same micro cluster is assumed to replace the single gone person there
     # (owner question 4 of 10 Nov 2026 is open: the assumption is flagged DSE_BARU_LOGIN and listed in report.json; edit dse_login_replacement.csv to override)
@@ -378,6 +416,7 @@ def main():
     rep['outlets_with_cso'] = sum(1 for r in rows if r[3])
     if dfb:
         rep['roster_rows_added'] = add_roster_rows(out)
+    rep['roster_names_synced'] = sync_roster_names()
     json.dump(rep, open(os.path.join(out, 'report.json'), 'w'), indent=2)
     print(os.path.relpath(out, ROOT), rep)
 
