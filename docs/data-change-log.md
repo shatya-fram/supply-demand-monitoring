@@ -469,3 +469,8 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | December feeds | MOBII / MOBO / SALMO 202612, PJP 16 Dec, ENDBAL 16 Dec | Cut D16; earlier days unchanged (Saldo sell-in revisions under Rp 1 jt). GA unchanged at D13. PJP 16 Dec export looks partial (37.7% productive): re-export needed. |
+
+## 18 Dec 2026: Data refresh D17
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | MOBII / MOBO / SALMO 202612, PJP 17 Dec, ENDBAL 17 Dec | Cut D17; earlier days unchanged (Voucher revisions under Rp 0.4 jt). GA unchanged at D13. PJP 16 Dec export still partial: re-export needed. |
