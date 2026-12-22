@@ -51,7 +51,7 @@ MASTER_PATH = "website/data/territory_feed.js"
 DSE_MASTER_PATH = "data/catalogues/dse_master_hierarchy.csv"
 SELLIN_PATH = "data/processed/sellin_feed.json"
 OUTPUT_PATH = "website/data/dse_visits_feed.js"
-VISIT_ZIP_RE = re.compile(r"^(3id|im3)_visit_dse_(\d{6})__(\d{2})_(\d{2})\.(?:zip|csv)$", re.I)
+VISIT_ZIP_RE = re.compile(r"^(3id|im3)_visit_dse_(\d{6})__(\d{2})_(\d{2})(?:_\d+)?\.(?:zip|csv)$", re.I)   # copy suffix allowed (im3_..._19_19_1.zip); exact copies are folded by md5, the PERIOD line of the content gives the days
 
 
 PERIOD_RE = re.compile(r"PERIOD\s*->\s*(\d{2}-[A-Za-z]{3}-\d{4})\s+(\d{2}-[A-Za-z]{3}-\d{4})")

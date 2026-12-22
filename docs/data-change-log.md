@@ -474,3 +474,10 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | December feeds | MOBII / MOBO / SALMO 202612, PJP 17 Dec, ENDBAL 17 Dec | Cut D17; earlier days unchanged (Voucher revisions under Rp 0.4 jt). GA unchanged at D13. PJP 16 Dec export still partial: re-export needed. |
+
+## 22 Dec 2026: Data refresh D21 (GA D19)
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | MOBII / MOBO / SALMO 202612, PJP 19-21 Dec, ENDBAL 21 Dec | Cut D21; earlier days unchanged (Sell-In revisions under Rp 0.4 jt). PJP 18 Dec has no export (n/a); 16 Dec still partial. |
+| GA feeds | rguga_daily_outlet_inner / favloc_inner 202612 | GA cut D13 -> D19 (D20 held as incomplete); 3ID D1-D13 revised by 1-4 GA. |
+| Runner | `daily_update.py`, `generate_dse_visits_feed.py` | Visit file names accept a copy suffix (`_1`); GA step also runs for the MSISDN month file. |

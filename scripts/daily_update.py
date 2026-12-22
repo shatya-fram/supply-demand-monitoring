@@ -34,7 +34,7 @@ from datetime import date, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 RAW = "raw"
-VISIT_RE = re.compile(r"^(3id|im3)_visit_dse_(\d{6})__(\d{2})_(\d{2})\.(?:zip|csv)$", re.I)
+VISIT_RE = re.compile(r"^(3id|im3)_visit_dse_(\d{6})__(\d{2})_(\d{2})(?:_\d+)?\.(?:zip|csv)$", re.I)   # an upload may carry a copy suffix (im3_..._19_19_1.zip, 19 Dec 2026)
 
 
 def find(pattern):
@@ -246,7 +246,7 @@ def main():
         env["MOBO_SALMO_SRC"] = salmo[0]
     if salmo_lm:
         env["MOBO_SALMO_LM_SRC"] = salmo_lm[0]
-    ga_ok = bool(find(r"^Daily_RGUGA_OUTLET_\d{6}\.xlsb$"))
+    ga_ok = bool(find(r"^Daily_RGUGA_OUTLET_\d{6}\.xlsb$")) or bool(find(r"^rguga_daily_outlet_inner_\d{6}\.csv$"))   # after the month roll the running month is an MSISDN file (build_ga_feed.py hands over to build_ga_feed_month.py)
     steps = [("1/5 Demand · skipped (running month's MOBO not uploaded)", [py, "-c", "print('demand feed kept as is')"])] if skip_demand else [
         ("1/5 Demand · demand feed (MOBO)", [py, "scripts/build_demand_feed.py"]),   # first: Sell-In feed merges SP Injection from it
     ]
