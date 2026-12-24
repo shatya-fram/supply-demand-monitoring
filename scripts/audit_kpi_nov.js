@@ -5,7 +5,9 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), D = path.join(root, 'website', 'data');
 global.window = global;
 require(path.join(D, 'kpi_nov_feed.js')); require(path.join(D, 'dse_kpi_feed.js'));
-const K = require(path.join(root, 'website', 'kpi_nov.js')), P = window.KPI_NOV_FEED.policy;
+const K = require(path.join(root, 'website', 'kpi_nov.js')), FP = window.KPI_NOV_FEED.policy;
+/* the simulator use cases of the slides are on the November compliance rules (30 outlets, EC 70% of visits); rates and caps come from the feed */
+const P = JSON.parse(JSON.stringify(FP)); P.dse.compliance.sp5.standard_urban = 30; P.dse.compliance.sp5.standard_rural = 25; P.dse.compliance.ec = { weight: 0.5, standard: 0.70 };
 let fail = 0;
 function eq(name, got, want) { const ok = Math.abs(got - want) < 0.5; console.log((ok ? 'ok   ' : 'FAIL ') + name + ': ' + got + (ok ? '' : ' (expected ' + want + ')')); if (!ok) fail++; }
 const f1 = { s: 1, g: 1 };
@@ -48,5 +50,18 @@ else {
 }
 let ecBad = 0; Object.values(kf.dses).forEach(d => { if (d.map_n != null && (d.ec_u > d.map_n || d.vis_u > d.map_n)) ecBad++; });
 eq('DSE with unique effective / visited outlets above mapped outlets', ecBad, 0);
+if (FP.version === 'des2026') {
+  eq('Des: SP outlet standard urban', FP.dse.compliance.sp5.standard_urban, 35); eq('Des: SP outlet standard rural', FP.dse.compliance.sp5.standard_rural, 30); eq('Des: EC standard %', FP.dse.compliance.ec.standard * 100, 50);
+  const r = { cls: 'U', sp_uar5: 35, prod: 0, actual: 0 }, n = { ec_m: 25, ec_map: 50, map_n: 50, gslab: [0, 0, 0], gelig: 0, hy: 1 };
+  const x = K.scoreDse(r, n, FP, f1, { osa: 'all', spi: true }); eq('Des: 35 outlets + EC 25/50 = index 100%', x.idx * 100, 100);
+  let bad = 0; Object.values(kf.dses).forEach(d => { if (d.ec_m != null && d.ec_m > d.ec_map) bad++; }); eq('Des: DSE with effective outlets above mapped outlets', bad, 0);
+}
+if (FP.version === 'des2026') {   // region target stays whole: KPI rows = target file minus the rows no DSE could inherit
+  const ts = fs.readFileSync(path.join(D, 'target_feed.js'), 'utf8'), tf = JSON.parse(ts.slice(ts.indexOf('{'), ts.lastIndexOf('}') + 1));
+  const orph = new Set((df.metadata.target_audit.orphan_rows || []).map(x => x.id)), placed = tf.dses.filter(x => !orph.has(x.id));
+  const sum = (a, g) => a.reduce((s, x) => s + (g(x) || 0), 0);
+  eq('Des: SP target KPI = target file', Math.round(sum(df.dses, r => r.sp_tgt)), Math.round(sum(placed, x => x.sp[2])));
+  eq('Des: GA target KPI = target file', Math.round(sum(Object.values(kf.dses), d => d.ga_t && d.ga_t[2])), Math.round(sum(placed, x => x.ga[2])));
+}
 console.log(fail ? 'AUDIT FAILED (' + fail + ')' : 'AUDIT OK');
 process.exit(fail ? 1 : 0);

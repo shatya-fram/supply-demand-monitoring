@@ -177,7 +177,7 @@
       mb_overall: 'Sell-In ' + S + ' · Demand ' + D + ' · PJP ' + P + ' · GA ' + G,
       mb_ringkasan: 'PJP ' + pjpPeriod('end') + ' · MOBI distribution ' + cutDist() + ' ' + Y,
       mb_endbal: 'ENDBAL ' + cutEndbal() + ' · Sell-In saldo ' + S + ' ' + Y,
-      mb_kpinov: 'Sell-In ' + S + ' · PJP ' + P + ' · GA ' + G + ' · Kebijakan Nov 2026',
+      mb_kpinov: 'Sell-In ' + S + ' · PJP ' + P + ' · GA ' + G + ' · Kebijakan ' + kpiMonthLabel() + ' 2026',
       mb_vanguard: 'Vanguard ' + ((window.VANGUARD && window.VANGUARD.metadata) ? window.VANGUARD.metadata.snapshot_date : 'n/a') + ' · PJP ' + pjpPeriod('end'),
       mb_outlet: 'Sell-In ' + S + ' · GA ' + G + ' · PJP ' + P,
       mb_periods: 'Arsip performa harian · Sell-In ' + S + ' · GA ' + G + ' · PJP ' + P,
@@ -225,7 +225,7 @@
     brief: ['Inner Jakarta · Morning Sales Brief', 'Performance against last month, supply against demand, in one daily view.'],
     terr:  ['Inner Jakarta · Leaders Territory Analysis', 'Drill from area to kecamatan and DSE. Click a row for detail.'],
     svd:   ['Inner Jakarta · Supply vs Demand', 'Stock In against customer demand, with stock available on the market.'],
-    mb_kpinov: ['Morning DSE Briefing · KPI & Insentif November 2026', 'Kebijakan baru November: insentif KPI DSE (OSA, SP Data, RGU-GA Trade + double), booster GA Achiever / Subs 1st Recharge, dan skor KPI HoA, DSO, DSP dengan indeks compliance.'],
+    mb_kpinov: ['Morning DSE Briefing · KPI & Insentif DSE', 'Kebijakan bulan berjalan: insentif KPI DSE (OSA, SP Data, RGU-GA Trade + double), booster GA Achiever / Subs 1st Recharge, dan skor KPI HoA, DSO, DSP dengan indeks compliance.'],
     mb_partner_perf: ['Morning DSE Briefing · PT Partner Distribusi · Partner Territory Performance', 'Performa per Distributor terhadap Partner Territory (MC, agregat outlet) dan productivity DSE: OSA, SP incl. injection, effective call dan insentif.'],
     mb_partner: ['Morning DSE Briefing · PT Partner Distribusi · Partner & Alokasi Distributor', 'Partner territory (distributor dan sub-dealer per outlet, MC dan area) serta alokasi SP dan voucher ke MPC, SDP dan canvasser DSE dibandingkan sell-in ke outlet.'],
     home: ['Pilih Periode', 'Pilih periode laporan yang diperbandingkan sebelum membuka Supply & Demand Monitoring.'],
@@ -10230,7 +10230,7 @@
     var proxy = list.filter(function (r) { return r.osa_tgt_src === 'proxy'; }).length;
     var scope = esc(scopeText());
     // toolbar
-    var polNote = (typeof window !== 'undefined' && window.KPI_NOV_FEED && window.IJ_PER !== 'oct') ? '<div class="card" style="margin-top:10px; border-left:6px solid var(--ij-accent);"><p class="note" style="margin:0;"><b>Insentif di halaman ini masih kebijakan Oktober</b> (OSA 40% / SP 60%, maks Rp 1 Jt per KPI, EC 50%). Kebijakan November (OSA maks Rp 750 Rb, SP maks Rp 500 Rb, RGU-GA Trade + double maks Rp 2 Jt, EC unik 70%, booster) ada di <a href="#/mb_kpinov">KPI &amp; Insentif November</a>.</p></div>' : '';
+    var polNote = (typeof window !== 'undefined' && window.KPI_NOV_FEED && window.IJ_PER !== 'oct') ? '<div class="card" style="margin-top:10px; border-left:6px solid var(--ij-accent);"><p class="note" style="margin:0;"><b>Insentif di halaman ini masih kebijakan Oktober</b> (OSA 40% / SP 60%, maks Rp 1 Jt per KPI, EC 50%). Kebijakan ' + kpiMonthLabel() + ' (OSA, SP Data, RGU-GA Trade + double, booster) ada di <a href="#/mb_kpinov">KPI &amp; Insentif</a>.</p></div>' : '';
     var tool = polNote + '<div class="map-toolbar" style="margin-top:8px;">' + (pp ? sellinBtnGroup('Brand id partner', 'pp-brand', [['IM3', 'IM3'], ['3ID', '3ID']], state.ppBrand || 'IM3') : '') +
       sellinBtnGroup('Basis target', 'dk-basis', [['prorata', 'Prorata MTD (' + M.cut_day + '/' + M.month_days + ')'], ['full', 'Target penuh bulan']], opt.basis) +
       sellinBtnGroup('Amount OSA', 'dk-osa', [['all', 'Semua outlet'], ['q', 'Outlet ≥ Rp 300K']], opt.osa) +
@@ -11977,7 +11977,8 @@
   function stockApi() { return { state: state, esc: esc, card: card, kpi: kpi, th: th, pjRp: pjRp, fmtCount: fmtCount, dkTag: dkTag, scopeText: scopeText, grpBody: grpBody, grpBar: grpBar }; }
   function vanguardApi() { return { render: render, state: state, esc: esc, card: card, kpi: kpi, th: th, fmtCount: fmtCount, scopeText: scopeText }; }
   function kpiNovApi() { return { render: render, state: state, esc: esc, card: card, kpi: kpi, th: th, fmtCount: fmtCount, scopeText: scopeText, pjRp: pjRp, dkTag: dkTag, dkIdxTag: dkIdxTag, dseNorm: dseNorm, sellinBtnGroup: sellinBtnGroup }; }
-  function viewKpiNov() { return (typeof window !== 'undefined' && window.IJKpiNov) ? window.IJKpiNov.view(kpiNovApi()) : card('KPI & Insentif November', '<p class="note">Modul kpi_nov.js belum dimuat.</p>'); }
+  function kpiMonthLabel() { var k = typeof window !== 'undefined' && window.KPI_NOV_FEED; return (k && k.policy && k.policy.month_label) || 'November'; }
+  function viewKpiNov() { return (typeof window !== 'undefined' && window.IJKpiNov) ? window.IJKpiNov.view(kpiNovApi()) : card('KPI & Insentif', '<p class="note">Modul kpi_nov.js belum dimuat.</p>'); }
   function viewVanguard() { return (typeof window !== 'undefined' && window.IJVanguard) ? window.IJVanguard.view(vanguardApi()) : card('Vanguard 5G', '<p class="note">Modul vanguard.js belum dimuat.</p>'); }
   function outletProfileApi() { return { state: state, esc: esc, card: card, kpi: kpi, th: th, pjRp: pjRp, fmtCount: fmtCount }; }
   function periodsApi() { return { state: state, esc: esc, card: card, kpi: kpi, th: th, pjRp: pjRp, fmtCount: fmtCount, toggleHtml: toggle }; }

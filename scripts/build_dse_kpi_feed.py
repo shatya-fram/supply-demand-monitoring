@@ -354,10 +354,10 @@ def main():
                 tgt_orphans.append({'id': d['id'], 'n': d['n'], 'mc': d['mc'], 'sp': d['sp'][2], 'osa': d['osa'][2]})
             if k in roster:
                 if k in tgt:                          # two target rows share one roster key (same DSE name): add them up
-                    for fld in ('sp', 'osa'):
-                        tgt[k][fld] = [a + b for a, b in zip(tgt[k][fld], d[fld])]
+                    for fld in ('sp', 'osa', 'ga'):
+                        tgt[k][fld] = [a + b for a, b in zip(tgt[k].get(fld) or [0, 0, 0], d.get(fld) or [0, 0, 0])]
                 else:
-                    tgt[k] = {**d, 'sp': list(d['sp']), 'osa': list(d['osa'])}
+                    tgt[k] = {**d, 'sp': list(d['sp']), 'osa': list(d['osa']), 'ga': list(d.get('ga') or [0, 0, 0])}
 
     # December 2026 rotation (owner request 15 Dec 2026; docs/assessments/dse_mapping_dec11_assessment.md): the target rows of DSE who left the roster (orphans) are inherited by the roster DSE
     # of the same MC that have no target row (the new logins), shared equally, so the region target stays whole until the December targets are issued (the November file is carried forward)
@@ -370,25 +370,24 @@ def main():
         _pool = defaultdict(list)
         for o_ in tgt_orphans:
             _pool[o_['mc']].append(o_)
-        _src = {norm(x['n']): x for x in json.load(open(TF, encoding='utf-8'))['dses']}
+        _src = {x['id']: x for x in json.load(open(TF, encoding='utf-8'))['dses']}   # by login id: several target rows have no name, a name lookup gave them another row's values
         for mc_, os_ in _pool.items():
             ks_ = _free.get(mc_) or []
             if not ks_:
                 continue
             for o_ in os_:
-                d_ = _src[norm(o_['n'])]
+                d_ = _src[o_['id']]
                 for k_ in ks_:
                     sh_ = 1.0 / len(ks_)
                     cur_ = tgt.get(k_)
-                    part_ = {**d_, 'sp': [x * sh_ for x in d_['sp']], 'osa': [x * sh_ for x in d_['osa']]}
+                    part_ = {**d_, 'sp': [x * sh_ for x in d_['sp']], 'osa': [x * sh_ for x in d_['osa']], 'ga': [x * sh_ for x in (d_.get('ga') or [0, 0, 0])]}
                     if cur_:
-                        for fld in ('sp', 'osa'):
+                        for fld in ('sp', 'osa', 'ga'):
                             cur_[fld] = [a_ + b_ for a_, b_ in zip(cur_[fld], part_[fld])]
                     else:
                         tgt[k_] = part_
-                tgt_seat.append({'from': o_['n'], 'mc': mc_, 'to': [roster[k_]['name'] for k_ in ks_], 'sp': o_['sp'], 'osa': o_['osa']})
-        _moved = {x['from'] for x in tgt_seat}
-        tgt_orphans = [o_ for o_ in tgt_orphans if o_['n'] not in _moved]
+                tgt_seat.append({'ga': (d_.get('ga') or [0, 0, 0])[2], 'from': o_['n'], 'mc': mc_, 'to': [roster[k_]['name'] for k_ in ks_], 'sp': o_['sp'], 'osa': o_['osa']})
+        tgt_orphans = [o_ for o_ in tgt_orphans if not _free.get(o_['mc'])]
     rows = []
     for k, e in roster.items():
         br = max(e['br'], key=e['br'].get)
@@ -414,7 +413,7 @@ def main():
             'n': re.sub(r'\.0$', '', str(e['name']).strip()), 'k': k, 'br': br, 'mc': mc, 'dso': e['dso'], 'hoa': e['hoa'], 'cls': cls, 'assigned': e['assigned'],
             'saldo_mtd': round(a['saldo_mtd']), 'saldo_mobo': round(a.get('saldo_mobo', 0)), 'saldo_lmtd': round(a['saldo_lmtd']), 'osa_amt': round(a['osa_amt']), 'osa_all': round(a['osa_all']), 'osa_out': a['osa_out'],
             'osa_tgt': round(osa_tgt), 'osa_tgt_all': round(a['sep_all']), 'osa_tgt_src': tgt_src,
-            'sp_tgt': t['sp'][2] if t else None, 'sp_tgt_im3': t['sp'][0] if t else None, 'sp_tgt_3id': t['sp'][1] if t else None, 'osa_tgt_im3': t['osa'][0] if t else None, 'osa_tgt_3id': t['osa'][1] if t else None,
+            'sp_tgt': t['sp'][2] if t else None, 'sp_tgt_im3': t['sp'][0] if t else None, 'sp_tgt_3id': t['sp'][1] if t else None, 'osa_tgt_im3': t['osa'][0] if t else None, 'osa_tgt_3id': t['osa'][1] if t else None, 'ga_tgt': [round(x, 2) for x in t['ga']] if t and any(t.get('ga') or []) else None,
             'sp_pcs': round(a['sp_pcs']), 'sp_amt': round(a['sp_amt']), 'sp_lpcs': round(a['sp_lpcs']), 'sp_sep': round(a['sp_sep_pcs']),
             'sp_uar5': a['sp_uar5'], 'sp_uar5_ns': a['sp_uar5_ns'], 'sp_out': a['sp_out'], 'sp3_pcs': round(a['sp3_pcs']), 'sp3_lpcs': round(a['sp3_lpcs']), 'sp3_sep': round(a['sp3_sep']), 'sp3_out': a['sp3_out'], 'sp0_pcs': round(a['sp0_pcs']), 'spx_pcs': round(a['spx_pcs']), 'spb': {b_: [round(x) for x in v_] for b_, v_ in a['spb'].items()}, 'spi_pcs': round(a['spi_pcs']), 'spi_amt': round(a['spi_amt']), 'spi_out': a['spi_out'], 'spi_lpcs': round(a['spi_lpcs']), 'spi_sep': round(a['spi_sep']),
             'planned': v['planned'] if v else 0, 'actual': v['actual'] if v else 0, 'prod': v['prod'] if v else 0, 'adhoc': v['adhoc'] if v else 0, 'stops_planned': v.get('stops_planned', 0) if v else 0, 'stops_actual': v.get('stops_actual', 0) if v else 0, 'stops_prod': v.get('stops_prod', 0) if v else 0, 'vis': bool(v), 'pid': v['person'] if v else None,

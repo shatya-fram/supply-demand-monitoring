@@ -16,6 +16,7 @@ Run after build_ga_feed, daily_update.py (dse_kpi_feed, visits) and build_ga_sit
   python3 scripts/build_kpi_nov_feed.py
 Pure stdlib.
 """
+import copy
 import json
 import os
 from collections import defaultdict
@@ -73,6 +74,40 @@ POLICY = {
 }
 
 
+def policy_for(month):
+    """Policy of a KPI month. December 2026 onwards: owner slides of 24 Dec 2026 (docs/assessments/kpi_playbook_des_2026_assessment.md);
+    the scorecard HoA / DSO / DSP has no December slide and is carried forward from November."""
+    if month < '2026-12':
+        return POLICY
+    P = copy.deepcopy(POLICY)
+    P.update({'title': 'KPI DSE · Playbook Desember 2026', 'version': 'des2026', 'month': '2026-12', 'month_label': 'Desember', 'scorecard_from': 'November',
+              'source': 'Slides kebijakan insentif DSE Desember 2026 (owner, 24 Des 2026)'})
+    C = P['dse']['compliance']
+    C['sp5'].update({'standard_urban': 35, 'standard_rural': 30})
+    C['ec'] = {'label': 'Effective call (outlet mapping efektif / outlet mapping; ad-hoc maks 1 outlet per hari)', 'weight': 0.5, 'standard': 0.50, 'basis': 'mapping'}
+    P['booster']['window'] = '1-31 Desember 2026'
+    return P
+
+
+def adhoc_capped(pjp, adhoc_days):
+    """Outlets counted as effective: every outlet with an effective PJP day, plus outlets effective only through ad-hoc visits,
+    at most one such outlet per day (maximum matching of outlets to days, so the result does not depend on order)."""
+    day_of = {}
+
+    def place(k, seen):
+        for d in adhoc_days[k]:
+            if d in seen:
+                continue
+            seen.add(d)
+            if d not in day_of or place(day_of[d], seen):
+                day_of[d] = k
+                return True
+        return False
+
+    n = sum(1 for k in sorted(adhoc_days) if k not in pjp and place(k, set()))
+    return len(pjp) + n
+
+
 def load_js(name):
     with open(os.path.join(D, name), encoding='utf-8') as f:
         s = f.read()
@@ -110,15 +145,18 @@ def main():
 
     # mapped PJP outlets per DSE (master: DSE name + outlet key); non-PJP outlets have DSE UNASSIGNED
     mapped = defaultdict(set)
+    mapped_mc = defaultdict(set)   # (name, MC): tells apart two DSE who share a name
     for o in terr['outlets']:
         n = norm(o.get('dse_name'))
         if n and n != 'UNASSIGNED':
             mapped[n].add(o['outlet_key'])
+            mapped_mc[(n, o.get('micro_cluster'))].add(o['outlet_key'])
 
     # GA of another month than the KPI month (December running, GA file of December not yet delivered, owner 3 Dec 2026): GA actual is n/a, never the
     # November GA against the December target and never 0. The November policy and targets are carried forward for December (owner, 3 Dec 2026).
     kpi_month = (kpi['metadata'].get('cut') or '')[:7] or '2026-11'
     ga_month = ((ga['metadata'].get('months') or {}).get('cur')) or kpi_month
+    policy = policy_for(kpi_month)
     ga_ok = ga_month == kpi_month
     cut = ga['metadata']['cut_day'] if ga_ok else 0
     # GA per DSE: brand totals and per physical outlet (combined brands)
@@ -164,12 +202,38 @@ def main():
             for k, dd in days.items():
                 if any(v[0] > 0 or v[1] > 0 or v[2] >= EC_SALDO_MIN for v in dd.values()):
                     eff_u += 1
+        # December effective call: unique mapped outlets with an effective day; ad-hoc-only outlets capped at one per day
+        eset = mset if unique else mapped_mc.get((n, r.get('mc')), set())
+        pjp_eff, adhoc_eff = set(), defaultdict(set)
+        if d and eset:
+            tx = defaultdict(lambda: [0, 0, 0])      # (outlet, day) -> [sp, vc, saldo], both brand rows of the outlet
+            planned = set()                          # (outlet, day) seen on a beat plan
+            for o in d.get('outlets', []):
+                k = o.get('k')
+                if k not in eset:
+                    continue
+                adh = o.get('a') or ''
+                for i, c in enumerate(o.get('d') or ''):
+                    if c != '.' and not (i < len(adh) and adh[i] == 'a'):
+                        planned.add((k, i))
+                for e in o.get('e', []):
+                    x = tx[(k, e[0])]
+                    x[0] += e[1]; x[1] += e[2]; x[2] += e[3]
+            for (k, i), v in tx.items():
+                if v[0] > 0 or v[1] > 0 or v[2] >= EC_SALDO_MIN:
+                    if (k, i) in planned:
+                        pjp_eff.add(k)
+                    else:
+                        adhoc_eff[k].add(i)
         t = tga.get(n)
         gb = ga_b.get(n, {'IM3': 0, '3ID': 0})
-        hybrid = bool(t and t['sp'][0] > 0 and t['sp'][1] > 0)
+        # December: a new DSE inherits the targets (GA included) of the DSE who left the same MC (build_dse_kpi_feed.py), so GA target and
+        # Hybrid / Single follow the KPI row; earlier months keep the target file matched by name
+        inherit = policy.get('version') == 'des2026'
+        ga_t = r.get('ga_tgt') if inherit else (t['ga'] if t else None)   # December: same code / MC matching as SP and OSA, no name fallback
+        hybrid = bool(t and t['sp'][0] > 0 and t['sp'][1] > 0) if t or not inherit else bool((r.get('sp_tgt_im3') or 0) > 0 and (r.get('sp_tgt_3id') or 0) > 0)
         per = ga_o.get(n, {})
-        el_h, el_s = POLICY['booster']['ga_achiever']['hybrid']['elig_ga'], POLICY['booster']['ga_achiever']['single']['elig_ga']
-        ths = POLICY['booster']['ga_achiever']['hybrid' if hybrid else 'single']
+        ths = policy['booster']['ga_achiever']['hybrid' if hybrid else 'single']
         slab = [0, 0, 0]
         elig = 0
         for q in (per.values() if unique else []):
@@ -180,11 +244,12 @@ def main():
                     slab[i] += 1
         out[pid] = {
             'pid': pid, 'hy': 1 if hybrid else 0,
-            'ga_t': t['ga'] if t else None,
+            'ga_t': ga_t,
             'ga': [round(gb['IM3'], 0), round(gb['3ID'], 0)] if (unique and ga_ok) else None,   # a name shared by two people: GA cannot be attributed
             'map_n': len(mset) if unique else None,
             'vis_u': vis_u if unique else None, 'ec_u': eff_u if unique else None,
             'gslab': slab, 'gelig': elig, 'gout': len(per),
+            'ec_m': adhoc_capped(pjp_eff, adhoc_eff) if d and eset else None, 'ec_map': len(eset) or None,
         }
 
     # GA per MC and brand: outlet tagging and activation site
@@ -204,10 +269,11 @@ def main():
 
     feed = {
         'metadata': {
-            'generated_at': datetime.now().isoformat(timespec='seconds'), 'month': kpi_month, 'policy_month': '2026-11', 'policy_carry': kpi_month != '2026-11', 'ga_available': ga_ok, 'ga_month': ga_month, 'month_days': kpi['metadata']['month_days'],
+            'generated_at': datetime.now().isoformat(timespec='seconds'), 'month': kpi_month, 'policy_month': policy.get('month', '2026-11'), 'policy_carry': kpi_month != policy.get('month', '2026-11'),
+            'target_month': '2026-11', 'ga_available': ga_ok, 'ga_month': ga_month, 'month_days': kpi['metadata']['month_days'],
             'cut_day_sellin': kpi['metadata']['cut_day'], 'cut_day_visits': kpi['metadata']['visits_cut_day'], 'cut_day_ga': cut,
             'site_cut_day': site['metadata'].get('cut_day') if ga_ok else None,
-            'contract': 'docs/assessments/kpi_playbook_nov_2026_assessment.md',
+            'contract': 'docs/assessments/kpi_playbook_%s_2026_assessment.md' % ('des' if policy.get('version') == 'des2026' else 'nov'),
             'duplicate_names': dup_names, 'dse_with_ga_target': sum(1 for v in out.values() if v['ga_t']),
             'rules': {
                 'ga': 'GA per DSE = GA at PJP outlets of the DSE (outlet tagging, Daily_RGUGA / rguga_daily_outlet_inner), IM3 + 3ID, D1..D' + str(cut),
@@ -215,12 +281,12 @@ def main():
                 'hybrid': 'DSE with both an IM3 and a 3ID target (target_feed)',
             },
         },
-        'policy': POLICY,
+        'policy': policy,
         'dses': out,
         'mcs': mcs,
     }
     with open(OUT_JS, 'w', encoding='utf-8') as f:
-        f.write('/* KPI November feed, generated by scripts/build_kpi_nov_feed.py */\nwindow.KPI_NOV_FEED = ' + json.dumps(feed, ensure_ascii=False, separators=(',', ':')) + ';\n')
+        f.write('/* KPI and incentive feed, generated by scripts/build_kpi_nov_feed.py */\nwindow.KPI_NOV_FEED = ' + json.dumps(feed, ensure_ascii=False, separators=(',', ':')) + ';\n')
     n_ec = sum(1 for v in out.values() if v['ec_u'] is not None)
     print('DSE', len(out), 'with ga target', feed['metadata']['dse_with_ga_target'], 'with unique outlets', n_ec, 'dup names', dup_names)
     print('hybrid DSE', sum(v['hy'] for v in out.values()), 'GA total', sum(sum(v['ga']) for v in out.values() if v['ga']), 'MC rows', len(mcs))

@@ -704,7 +704,7 @@ if (MONTH_SCAN) {
     : [['cfg_target', [n0(global.TARGET_FEED.region.sp[2]), 'Target GA per DSE', 'Sisa target GA']], ['mb_partner_perf', [n0(spT * pm.cut_day / pm.mtd_month_days)]], ['mb_overall', [n0(spT)]]];   // November 2026: the target file of the month is published (18 Nov 2026), no carry-forward
   const bad = [];
   if (!!oct !== (pm.cut.slice(0, 7) === '2026-10')) bad.push('period feeds do not match PER: cut ' + pm.cut);
-  if (Math.round(spT) !== (oct ? 266765 : process.env.PER === 'fmnov' ? 145048 : 144071)) bad.push('SP target total ' + spT);
+  if (Math.round(spT) !== (oct ? 266765 : process.env.PER === 'fmnov' ? 145048 : 143378)) bad.push('SP target total ' + spT);
   for (const [v, needles] of expect) { const t = text(v); needles.forEach((n) => { if (!t.includes(n)) bad.push(v + ' misses "' + n + '"'); }); }
   if (!oct) for (const v of ['cfg_target', 'mb_partner_perf', 'mb_ringkasan']) if (/Target n\/a|belum diganti target/.test(text(v))) bad.push(v + ' still shows targets n/a');
   console.log(bad.length ? '✗ period figures: ' + bad.join(' | ') : '✓ period figures (' + (oct ? 'October close: SP 235,947 · Saldo Rp 22.13 M · PJP 159,340 · GA 287,269 · demand Rp 119.63 M' : 'live feeds: November targets ' + n0(spT) + ' pcs, Rp ' + (osaT / 1e9).toFixed(1) + ' B, pro-rata ' + pm.cut_day + '/' + pm.mtd_month_days) + ')');

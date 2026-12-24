@@ -1,4 +1,4 @@
-/* KPI & Insentif November 2026 · menu mb_kpinov. Feed: data/kpi_nov_feed.js (scripts/build_kpi_nov_feed.py).
+/* KPI & Insentif (November and December 2026 policies) · menu mb_kpinov. Feed: data/kpi_nov_feed.js (scripts/build_kpi_nov_feed.py).
    Contract and assumptions: docs/assessments/kpi_playbook_nov_2026_assessment.md. app.js hands over its helpers through `api`.
    Scoring lives here (pure functions, also used by scripts/audit_kpi_nov.js). */
 (function () {
@@ -12,6 +12,12 @@
   function TF() { return typeof window !== 'undefined' ? window.TARGET_KPI_FEED : null; }
   function pc(v, d) { return v == null || !isFinite(v) ? 'n/a' : (v * 100).toFixed(d == null ? 1 : d) + '%'; }
   function ratio(a, b) { return b > 0 ? a / b : null; }
+  /* month and compliance wording of the policy in the feed (a feed without these fields is the frozen November close) */
+  function words(P) {
+    var C = P.dse.compliance, m = C.ec.basis === 'mapping';
+    return { month: P.month_label || 'November', map: m, ec: Math.round(C.ec.standard * 100), u: C.sp5.standard_urban, r: C.sp5.standard_rural,
+      ecText: m ? 'outlet mapping efektif ÷ outlet mapping' : 'kunjungan produktif ÷ outlet dikunjungi (PJP + ad-hoc)' };
+  }
 
   /* ---- scoring (policy block of the feed) ---- */
   function slabRate(slabs, ach) {
@@ -42,8 +48,11 @@
     o.sp5Std = (r.cls === 'R' ? C.sp5.standard_rural : C.sp5.standard_urban) * f.s; o.sp5 = r.sp_uar5 || 0;
     o.sp5Ach = o.sp5Std > 0 ? Math.min(C.cap, o.sp5 / o.sp5Std) : 0;
     o.mapN = n ? n.map_n : null; o.visU = n ? n.vis_u : null;
-    /* owner 20 Nov 2026: Effective Call keeps the 18 Nov 2026 rule = productive visits ÷ outlets visited (executed PJP + ad-hoc) */
-    o.ecNum = r.prod || 0; o.ecDen = r.actual || 0; o.ec = o.ecDen > 0 ? o.ecNum / o.ecDen : null;
+    /* November (owner 20 Nov 2026): 18 Nov rule = productive visits ÷ outlets visited. December (policy ec.basis 'mapping'):
+       unique mapped outlets with an effective call ÷ mapped outlets, ad-hoc capped at one outlet per day (feed ec_m / ec_map) */
+    if (C.ec.basis === 'mapping') { o.ecNum = n && n.ec_m != null ? n.ec_m : 0; o.ecDen = n && n.ec_m != null ? n.ec_map : 0; }
+    else { o.ecNum = r.prod || 0; o.ecDen = r.actual || 0; }
+    o.ec = o.ecDen > 0 ? o.ecNum / o.ecDen : null;
     o.ecAch = o.ec == null ? null : Math.min(C.cap, o.ec / C.ec.standard);
     o.comp = o.ecAch == null ? null : C.sp5.weight * o.sp5Ach + C.ec.weight * o.ecAch;
     o.idx = o.comp == null ? null : indexOf(C.index, o.comp);
@@ -107,8 +116,8 @@
     return '<div class="map-toolbar" style="margin-top:8px;">' + api.sellinBtnGroup('Basis target', 'kn-pro', [['prorata', 'Pro-rata hari berjalan'], ['full', 'Target bulan penuh']], state.knPro === 'full' ? 'full' : 'prorata') + '</div>';
   }
   function banner(api, kf) {
-    var M = kf.metadata;
-    return '<p class="note" style="margin:8px 0 0;"><b>Kebijakan November 2026</b> (slide pemilik, 19 Nov 2026) · sell-in dan PJP s.d. D' + M.cut_day_sellin + ' · ' + (M.ga_available === false ? 'GA <b>n/a</b> (file RGUGA ' + (M.month || '').slice(0, 7) + ' belum ada; GA ' + (M.ga_month || '') + ' tidak dicampur) · ' : 'GA (outlet tagging) s.d. D' + M.cut_day_ga + ' dari ' + M.month_days + ' hari · ') + (M.policy_carry ? '<b>Desember memakai kebijakan, target dan skema November sementara</b>, pro-rata ' + M.month_days + ' hari · ' : '') + api.esc(api.scopeText()) + '. Aktual GA FWA, Secondary, BOSS, recharge pelanggan dan revenue prepaid region belum ada datanya dan tampil <b>n/a</b>. Asumsi: <code>docs/assessments/kpi_playbook_nov_2026_assessment.md</code>.</p>';
+    var M = kf.metadata, W = words(kf.policy);
+    return '<p class="note" style="margin:8px 0 0;"><b>Kebijakan ' + W.month + ' 2026</b> (' + (W.map ? 'slide pemilik, 24 Des 2026; target DSE dan Target KPI IE November dipakai; scorecard HoA · DSO · Partner masih versi November' : 'slide pemilik, 19 Nov 2026') + ') · sell-in dan PJP s.d. D' + M.cut_day_sellin + ' · ' + (M.ga_available === false ? 'GA <b>n/a</b> (file RGUGA ' + (M.month || '').slice(0, 7) + ' belum ada; GA ' + (M.ga_month || '') + ' tidak dicampur) · ' : 'GA (outlet tagging) s.d. D' + M.cut_day_ga + ' dari ' + M.month_days + ' hari · ') + (M.policy_carry ? '<b>bulan ini memakai kebijakan ' + W.month + ' sementara</b>, pro-rata ' + M.month_days + ' hari · ' : '') + api.esc(api.scopeText()) + '. Aktual GA FWA, Secondary, BOSS, recharge pelanggan dan revenue prepaid region belum ada datanya dan tampil <b>n/a</b>. Asumsi: <code>docs/assessments/kpi_playbook_' + (W.map ? 'des' : 'nov') + '_2026_assessment.md</code>.</p>';
   }
   function tag(api, kind, text) { return api.dkTag(kind, text); }
   function achTag(api, v, hi, mid) { return v == null ? tag(api, 'none', 'n/a') : tag(api, v >= hi ? 'top' : (v >= mid ? 'ok' : (v >= mid - 0.2 ? 'warn' : 'bad')), pc(v, 0)); }
@@ -130,33 +139,33 @@
   }
 
   function aggDse(list, P, f, opt) {
-    var A = { n: 0, osa: 0, sp: 0, ga: 0, dbl: 0, total: 0, final: 0, idx0: 0, boost: 0, held: 0, na: 0, ga100: 0, gaAch: 0, gaTgt: 0, ecU: 0, mapN: 0 };
+    var A = { n: 0, osa: 0, sp: 0, ga: 0, dbl: 0, total: 0, final: 0, idx0: 0, boost: 0, held: 0, na: 0, ga100: 0, gaAch: 0, gaTgt: 0, gaNoTgt: 0, dseNoTgt: 0, ecU: 0, mapN: 0 };
     list.forEach(function (x) {
       var o = x.o; A.n++; A.osa += o.osaInc; A.sp += o.spInc; A.ga += o.gaInc; A.dbl += o.gaDbl; A.total += o.total;
       if (o.final == null) A.na++; else { A.final += o.final; if (o.final === 0) A.idx0++; }
       if (o.boost.paid != null) { A.boost += o.boost.paid; A.held += o.boost.held; }
       if (o.gaAch != null && o.gaAch >= 1) A.ga100++;
-      A.gaAch += o.ga; A.gaTgt += o.gaTgt; A.ecU += o.ecNum; A.mapN += o.ecDen;
+      if (o.gaTgt > 0) { A.gaAch += o.ga; A.gaTgt += o.gaTgt; } else { A.gaNoTgt += o.ga; A.dseNoTgt++; }   /* achievement only on DSE that have a GA target */ A.ecU += o.ecNum; A.mapN += o.ecDen;
     });
     return A;
   }
 
   function viewDse(api, state, kf, df) {
-    var P = kf.policy, opt = optOf(state), f = factors(kf, opt);
+    var P = kf.policy, opt = optOf(state), f = factors(kf, opt), W = words(P);
     var list = joined().filter(function (x) { return inScope(state, x.r) && (!state.dse || api.dseNorm(x.r.n) === state.dse); }).map(function (x) { x.o = scoreDse(x.r, x.n, P, f, opt); return x; });
     var A = aggDse(list, P, f, opt);
     var cards = '<div class="kpis" style="margin-top:10px;">' +
-      api.kpi('DSE dalam lingkup', api.fmtCount(A.n), A.na ? api.fmtCount(A.na) + ' DSE tanpa kunjungan (kepatuhan n/a)' : 'semua punya data kepatuhan', 'up', 'Maks Rp 3,25 Jt per DSE (KPI) + Rp 500 Rb booster') +
+      api.kpi('DSE dalam lingkup', api.fmtCount(A.n), A.na ? api.fmtCount(A.na) + ' DSE tanpa data kepatuhan (n/a)' : 'semua punya data kepatuhan', 'up', 'Maks Rp 3,25 Jt per DSE (KPI) + Rp 500 Rb booster') +
       api.kpi('Insentif KPI sebelum indeks', api.pjRp(A.total), 'OSA ' + api.pjRp(A.osa) + ' · SP ' + api.pjRp(A.sp) + ' · GA ' + api.pjRp(A.ga) + ' + double ' + api.pjRp(A.dbl), 'up', 'tarif × aktual MTD, dibatasi maks per KPI') +
       api.kpi('Insentif KPI final', api.pjRp(A.final), A.total > 0 ? 'indeks kepatuhan memotong ' + api.pjRp(A.total - A.final) : 'belum ada insentif', A.final > 0 ? 'up' : 'down', 'total × indeks kepatuhan; ' + api.fmtCount(A.idx0) + ' DSE indeks 0') +
-      api.kpi('GA aktual vs target', pc(ratio(A.gaAch, A.gaTgt)), api.fmtCount(A.gaAch) + ' GA dari target ' + api.fmtCount(Math.round(A.gaTgt)) + (opt.basis === 'full' ? ' (bulan penuh)' : ' (pro-rata)'), ratio(A.gaAch, A.gaTgt) >= 1 ? 'up' : 'down', api.fmtCount(A.ga100) + ' DSE ≥ 100% (dapat double)') +
-      api.kpi('Effective call', pc(ratio(A.ecU, A.mapN)), api.fmtCount(A.ecU) + ' kunjungan produktif dari ' + api.fmtCount(A.mapN) + ' outlet dikunjungi (PJP + ad-hoc)', ratio(A.ecU, A.mapN) >= 0.7 ? 'up' : 'down', 'aturan 18 Nov 2026, standar 70%') + '</div>';
+      api.kpi('GA aktual vs target', pc(ratio(A.gaAch, A.gaTgt)), api.fmtCount(A.gaAch) + ' GA dari target ' + api.fmtCount(Math.round(A.gaTgt)) + (opt.basis === 'full' ? ' (bulan penuh)' : ' (pro-rata)'), ratio(A.gaAch, A.gaTgt) >= 1 ? 'up' : 'down', api.fmtCount(A.ga100) + ' DSE ≥ 100% (dapat double)' + (A.dseNoTgt ? ' · ' + api.fmtCount(A.dseNoTgt) + ' DSE tanpa target GA (+' + api.fmtCount(A.gaNoTgt) + ' GA, insentif GA 0)' : '')) +
+      api.kpi('Effective call', pc(ratio(A.ecU, A.mapN)), api.fmtCount(A.ecU) + (W.map ? ' outlet efektif dari ' + api.fmtCount(A.mapN) + ' outlet mapping' : ' kunjungan produktif dari ' + api.fmtCount(A.mapN) + ' outlet dikunjungi (PJP + ad-hoc)'), ratio(A.ecU, A.mapN) >= P.dse.compliance.ec.standard ? 'up' : 'down', W.ecText + ', standar ' + W.ec + '%') + '</div>';
     list.sort(function (a, b) { return ((b.o.final == null ? -1 : b.o.final) - (a.o.final == null ? -1 : a.o.final)); });
     var bd = function (t, sub, cols, c) { return '<th colspan="' + cols + '" style="text-align:center; background:' + c[0] + '; color:' + c[1] + '; border-left:2px solid var(--ij-ink); padding:6px 8px;">' + t + '<div style="font:500 12px var(--ij-font); text-transform:none; letter-spacing:0;">' + sub + '</div></th>'; };
     var COL = { osa: ['#e3eefb', '#16365c'], sp: ['#fdeedb', '#6b3a00'], ga: ['#e6f5ee', '#14452e'], cmp: ['#e2f3e2', '#17441a'], inc: ['#efe3f7', '#42175e'] };
     var head = '<thead><tr><th rowspan="2">DSE</th><th rowspan="2">MC · DSO</th>' +
       bd('OSA', '30% · 0,2% / 0,4% · maks Rp 750 Rb', 4, COL.osa) + bd('SP Data Sell In', '35% · Rp 500 / 1.000 per pcs · maks Rp 500 Rb', 4, COL.sp) +
-      bd('RGU-GA Trade KPI', '35% · Rp 1.000 / 2.000 per GA · double ≥ 100% · maks Rp 1 Jt + 1 Jt', 5, COL.ga) + bd('Kepatuhan', 'SP ≥ 5 pcs 50% + EC 70% 50%', 5, COL.cmp) +
+      bd('RGU-GA Trade KPI', '35% · Rp 1.000 / 2.000 per GA · double ≥ 100% · maks Rp 1 Jt + 1 Jt', 5, COL.ga) + bd('Kepatuhan', 'SP ≥ 5 pcs 50% + EC ' + W.ec + '% 50%', 5, COL.cmp) +
       bd('Insentif', 'total × indeks', 3, COL.inc) + '<th rowspan="2">Aksi (jarak ke slab)</th></tr><tr>' +
       ['Aktual', 'Target', 'Ach.', 'Insentif'].map(function (t, i) { return '<th class="num"' + (i === 0 ? ' style="border-left:2px solid var(--ij-ink);"' : '') + '>' + t + '</th>'; }).join('') +
       ['Pcs', 'Target', 'Ach.', 'Insentif'].map(function (t, i) { return '<th class="num"' + (i === 0 ? ' style="border-left:2px solid var(--ij-ink);"' : '') + '>' + t + '</th>'; }).join('') +
@@ -174,9 +183,9 @@
         '<td class="num"' + bl + '>' + api.pjRp(o.total) + '</td><td class="num"><b>' + (o.final == null ? 'n/a' : api.pjRp(o.final)) + '</b></td><td class="num">' + (o.boost.paid == null ? 'n/a' : api.pjRp(o.boost.paid)) + '</td>' +
         '<td style="min-width:240px;">' + actions(api, o, P) + '</td></tr>';
     }).join('');
-    return cards + api.card('Insentif KPI DSE November 2026 · ' + api.esc(api.scopeText()) + ' · ' + api.fmtCount(list.length) + ' DSE',
+    return cards + api.card('Insentif KPI DSE ' + W.month + ' 2026 · ' + api.esc(api.scopeText()) + ' · ' + api.fmtCount(list.length) + ' DSE',
       basisBar(api, state) + '<div class="tbl-wrap"><table class="tbl wide" id="knDseTbl">' + head + '<tbody>' + body + '</tbody></table></div>' +
-      '<p class="note">Aktual MTD (OSA dan SP s.d. D' + kf.metadata.cut_day_sellin + ', GA s.d. D' + kf.metadata.cut_day_ga + ') dibandingkan dengan target ' + (opt.basis === 'full' ? 'bulan penuh' : 'pro-rata') + '. Insentif = tarif slab × aktual, dibatasi maks per KPI; double GA = insentif GA lagi bila GA ≥ 100%. <b>Final = total × indeks kepatuhan</b>; booster GA Achiever dibayar terpisah (tanpa indeks). SP = SP 3GB + S PLUS V2 + SP Injection (SP0 tidak dihitung). Effective Call = kunjungan produktif ÷ outlet dikunjungi (PJP + ad-hoc), aturan 18 Nov 2026 (keputusan pemilik 20 Nov 2026); produktif = SP / voucher pcs &gt; 0 atau saldo ≥ Rp 75.000, Hybrid digabung.</p>');
+      '<p class="note">Aktual MTD (OSA dan SP s.d. D' + kf.metadata.cut_day_sellin + ', GA s.d. D' + kf.metadata.cut_day_ga + ') dibandingkan dengan target ' + (opt.basis === 'full' ? 'bulan penuh' : 'pro-rata') + '. Insentif = tarif slab × aktual, dibatasi maks per KPI; double GA = insentif GA lagi bila GA ≥ 100%. <b>Final = total × indeks kepatuhan</b>; booster GA Achiever dibayar terpisah (tanpa indeks). SP = SP 3GB + S PLUS V2 + SP Injection (SP0 tidak dihitung). ' + (W.map ? 'Effective Call = outlet mapping yang efektif (unik) ÷ outlet mapping; outlet yang hanya efektif lewat ad-hoc dihitung maks 1 per hari; daftar ONO belum ada sehingga belum dikeluarkan dari pembagi' : 'Effective Call = kunjungan produktif ÷ outlet dikunjungi (PJP + ad-hoc), aturan 18 Nov 2026 (keputusan pemilik 20 Nov 2026)') + '; produktif = SP / voucher pcs &gt; 0 atau saldo ≥ Rp 75.000, Hybrid digabung.</p>');
   }
 
   function viewBooster(api, state, kf, df) {
@@ -201,7 +210,7 @@
     return cards + api.card('Booster GA Achiever · ' + api.esc(api.scopeText()),
       '<div class="tbl-wrap"><table class="tbl wide"><thead><tr>' + api.th('DSE') + api.th('MC') + api.th('Tipe') + api.th('Outlet PJP', 1) + api.th('Outlet GA ≥ syarat', 1) + api.th('Syarat 60%') +
       api.th('Slab 1 (outlet)', 1) + api.th('Slab 2 (outlet)', 1) + api.th('Slab 3 (outlet)', 1) + api.th('Hitung slab', 1) + api.th('Tertahan', 1) + api.th('Dibayar', 1) + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
-      '<p class="note">Slab per outlet (GA IM3 + 3ID digabung per outlet fisik, GA s.d. D' + kf.metadata.cut_day_ga + '): Hybrid ' + tl(T0) + ' GA (Rp 5.000 / 10.000 / 20.000, syarat ≥ 3 GA) · Single ' + tl(T1) + ' GA (syarat ≥ 2 GA). Syarat masuk: ≥ 60% outlet PJP memenuhi syarat, DSE dengan ≥ 10 outlet PJP. Maks Rp 300.000 per DSE, Rp 20.000 per outlet. Booster dihitung sampai 30 November; angka ini progres MTD. Hybrid = DSE dengan target IM3 dan 3ID.</p>');
+      '<p class="note">Slab per outlet (GA IM3 + 3ID digabung per outlet fisik, GA s.d. D' + kf.metadata.cut_day_ga + '): Hybrid ' + tl(T0) + ' GA (Rp 5.000 / 10.000 / 20.000, syarat ≥ 3 GA) · Single ' + tl(T1) + ' GA (syarat ≥ 2 GA). Syarat masuk: ≥ 60% outlet PJP memenuhi syarat, DSE dengan ≥ 10 outlet PJP. Maks Rp 300.000 per DSE, Rp 20.000 per outlet. Booster dihitung ' + B.window + '; angka ini progres MTD. Hybrid = DSE dengan target IM3 dan 3ID.</p>');
   }
 
   function achRows(api, rows, level, P, withOpt) { return ''; }
@@ -266,12 +275,12 @@
       api.kpi('Baris dalam lingkup', api.fmtCount(D.rows.length), LEVELS.filter(function (l) { return l[0] === level; })[0][1], 'up', api.esc(api.scopeText())) +
       api.kpi('GA vs target ' + (opt.basis === 'full' ? 'bulan' : 'pro-rata'), pc(ratio(gaS, gaTS)), api.fmtCount(gaS) + ' GA dari ' + api.fmtCount(Math.round(gaTS)), ratio(gaS, gaTS) >= 1 ? 'up' : 'down', D.basis === 'site' ? 'basis site / lokasi (kecamatan tertulis di file RGUGA)' : 'basis outlet tagging') +
       api.kpi('Revenue prepaid region', 'n/a', 'faktor terakhir skor akhir IS (maks 100%) tidak dapat dihitung', 'down', 'hanya target Prepaid yang ada (Target KPI IE)') + '</div>';
-    return cards + api.card('KPI ' + LEVELS.filter(function (l) { return l[0] === level; })[0][1] + ' · November 2026', toolbar + '<div class="tbl-wrap"><table class="tbl wide">' + head + '<tbody>' + body + '</tbody></table></div>' +
+    return cards + api.card('KPI ' + LEVELS.filter(function (l) { return l[0] === level; })[0][1] + ' · scorecard November 2026', toolbar + '<div class="tbl-wrap"><table class="tbl wide">' + head + '<tbody>' + body + '</tbody></table></div>' +
       '<p class="note">Skor komponen = bobot × min(pencapaian, skor maks); skor parsial hanya atas bobot yang punya data (GA Trade 50% + Compliance 35%; FWA 15% menunggu aktual). Skor akhir IS = total skor × indeks compliance (kunjungan outlet unik ÷ outlet mapping: ≥ 95% × 1, 85% sampai &lt; 95% × 0,99, &lt; 85% × 0,98, 0% × 0) × pencapaian revenue prepaid region (n/a, belum dikalikan). Komponen compliance = rata-rata outlet SP ≥ 5 pcs ÷ standar (30 urban, 25 rural) dan EC ÷ 70%. Target GA dan FWA dari Target KPI IE November (HoA = Area, DSO = MC, DSP = PT partner per brand); aktual GA DSP = GA brand itu di MC-nya. KAM (Secondary, BOSS) menunggu data.</p>');
   }
 
   function viewPolicy(api, state, kf) {
-    var P = kf.policy, D = P.dse, B = P.booster, S = P.scorecard;
+    var P = kf.policy, D = P.dse, B = P.booster, S = P.scorecard, W = words(P);
     var t1 = '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + api.th('KPI DSE') + api.th('Bobot', 1) + api.th('Slab') + api.th('Insentif') + api.th('Maks', 1) + '</tr></thead><tbody>' +
       '<tr><td>OSA</td><td class="num">30%</td><td>90% → 0,2% · 100% → 0,4%</td><td>tarif × amount OSA</td><td class="num">Rp 750.000</td></tr>' +
       '<tr><td>SP Data Sell In</td><td class="num">35%</td><td>90% → Rp 500 · 100% → Rp 1.000</td><td>tarif × pcs</td><td class="num">Rp 500.000</td></tr>' +
@@ -279,9 +288,9 @@
       '<tr><td>Tambahan insentif GA (double)</td><td class="num">–</td><td>hanya bila GA 100%</td><td>sama dengan insentif GA</td><td class="num">Rp 1.000.000</td></tr>' +
       '<tr><td><b>Total KPI</b></td><td></td><td></td><td></td><td class="num"><b>Rp 3.250.000</b></td></tr></tbody></table></div>';
     var t2 = '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + api.th('Kepatuhan') + api.th('Standar') + api.th('Bobot', 1) + '</tr></thead><tbody>' +
-      '<tr><td>Outlet mapping sell-in SP Data ≥ 5 pcs</td><td>30 (urban) · 25 (rural)</td><td class="num">50%</td></tr><tr><td>Effective call (aturan 18 Nov 2026)</td><td>70%: kunjungan produktif ÷ outlet dikunjungi</td><td class="num">50%</td></tr></tbody></table></div>' +
-      '<p class="note">Indeks kepatuhan: ≥ 100% × 1 · ≥ 90% sampai &lt; 100% × 0,97 · ≥ 80% sampai &lt; 90% × 0,95 · &lt; 80% → 0. Insentif akhir = total insentif × indeks. EC memakai aturan 18 Nov 2026 (produktif ÷ outlet dikunjungi, PJP + ad-hoc), transaksi minimum Rp 75.000.</p>';
-    var t3 = '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + api.th('Booster 1-30 Nov') + api.th('Maks DSE', 1) + api.th('Syarat') + api.th('Tarif') + '</tr></thead><tbody>' +
+      '<tr><td>Outlet mapping sell-in SP Data ≥ 5 pcs</td><td>' + W.u + ' (urban) · ' + W.r + ' (rural)</td><td class="num">50%</td></tr><tr><td>Effective call</td><td>' + W.ec + '%: ' + W.ecText + '</td><td class="num">50%</td></tr></tbody></table></div>' +
+      '<p class="note">Indeks kepatuhan: ≥ 100% × 1 · ≥ 90% sampai &lt; 100% × 0,97 · ≥ 80% sampai &lt; 90% × 0,95 · &lt; 80% → 0. Insentif akhir = total insentif × indeks. Transaksi minimum Rp 75.000.' + (W.map ? ' Outlet fix PJP urban 17 / rural 12. ONO masuk PJP tetapi bukan pembagi EC (daftar ONO belum ada). Ad-hoc ke outlet mapping maks 1 outlet per hari dan hanya untuk mengisi stok.' : '') + '</p>';
+    var t3 = '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + api.th('Booster ' + B.window) + api.th('Maks DSE', 1) + api.th('Syarat') + api.th('Tarif') + '</tr></thead><tbody>' +
       '<tr><td>GA Achiever</td><td class="num">Rp 300.000</td><td>Hybrid: ≥ 60% outlet PJP dengan ≥ 3 GA; single: ≥ 2 GA; DSE ≥ 10 outlet PJP</td><td>Hybrid 6-10 / 11-20 / ≥ 21 GA: Rp 5.000 / 10.000 / 20.000; single 4-7 / 8-14 / ≥ 15; maks Rp 20.000 per outlet</td></tr>' +
       '<tr><td>Subs 1st Recharge <span class="note">(data n/a)</span></td><td class="num">Rp 200.000</td><td>Hybrid ≥ 6 outlet aktif, single ≥ 3 (≥ 5 pelanggan recharge ≥ Rp 10.000 di M0 atau M1)</td><td>5-9 / 10-19 / ≥ 20 pelanggan: M0 Rp 5.000 / 10.000 / 20.000, M1 Rp 7.500 / 15.000 / 25.000; maks Rp 45.000 per outlet</td></tr>' +
       '<tr><td><b>KPI + booster</b></td><td class="num"><b>Rp 3.750.000</b></td><td colspan="2"></td></tr></tbody></table></div>';
@@ -292,7 +301,7 @@
       '<tr><td>OSA</td><td>Ach. &lt; 90% atau 90-99%</td><td>Dorong amount sell-in ke outlet mapping (SP + voucher + saldo); lihat "kurang … ke 100%" di tab KPI DSE</td><td>DSE · DSO</td></tr>' +
       '<tr><td>SP Data</td><td>Ach. &lt; 90%</td><td>Isi pcs SP 3GB / S PLUS V2 di outlet dengan stok SP rendah; hitung SP Injection</td><td>DSE · DSO</td></tr>' +
       '<tr><td>RGU-GA Trade</td><td>Ach. &lt; 80% atau 80-99% (double hanya di 100%)</td><td>Tambah outlet yang menjual GA (spreading), prioritaskan outlet GA 1-2 dan outlet ≥ 3 GA di bawah slab berikut</td><td>DSE · DSO</td></tr>' +
-      '<tr><td>Kepatuhan</td><td>Indeks &lt; 1 (skor &lt; 100%)</td><td>Cek outlet SP ≥ 5 pcs terhadap standar dan EC terhadap 70%; pastikan kunjungan menghasilkan transaksi</td><td>DSE · DSO</td></tr>' +
+      '<tr><td>Kepatuhan</td><td>Indeks &lt; 1 (skor &lt; 100%)</td><td>Cek outlet SP ≥ 5 pcs terhadap standar dan EC terhadap ' + W.ec + '%; pastikan kunjungan menghasilkan transaksi</td><td>DSE · DSO</td></tr>' +
       '<tr><td>GA Achiever</td><td>Tertahan (syarat 60% belum terpenuhi)</td><td>Sebar GA ke lebih banyak outlet PJP (≥ 3 GA hybrid / ≥ 2 single) sebelum menambah volume di outlet besar</td><td>DSE · DSO</td></tr>' +
       '<tr><td>HoA · DSO · DSP</td><td>GA Trade &lt; target pro-rata, visit outlet unik &lt; 95%</td><td>Fokus MC dengan skor parsial terendah di tab KPI HoA · DSO · Partner</td><td>HoA · DSO · DSP</td></tr></tbody></table></div>' +
       '<p class="note">Aksi di atas diturunkan dari data dan slide; teks playbook resmi (aksi, pemicu, penanggung jawab) belum diberikan pemilik dan akan menggantikan tabel ini.</p>';
@@ -312,13 +321,13 @@
       '<tr><td>OSA</td><td>Ach. &lt; 90% atau 90-99%</td><td>Dorong amount sell-in (SP + voucher + saldo) ke outlet mapping</td><td>DSE · DSO</td></tr>' +
       '<tr><td>SP Data</td><td>Pcs &lt; tier 90% / 100%</td><td>Isi SP 3GB di outlet mapping dan hitung SP Injection; SP0 tidak dihitung</td><td>DSE · DSO</td></tr>' +
       '<tr><td>Kepatuhan</td><td>Indeks &lt; 1</td><td>Tambah outlet dengan SP ≥ 5 pcs dan jaga effective call</td><td>DSE · DSO</td></tr></tbody></table></div><p class="note">Playbook Oktober = kebijakan Oktober di atas; teks playbook resmi belum diberikan, tabel ini turunan data.</p>';
-    return '<div class="card" style="margin-top:10px; border-left:6px solid var(--ij-accent);"><p class="note" style="margin:0;"><b>Full Month Oktober memakai kebijakan Oktober.</b> Perhitungan insentif per DSE ada di <a href="#/mb_ringkasan">DSE Productivity</a> pada periode ini (feed penutupan Oktober). Kebijakan November: pindah ke periode MTD Nov.</p></div>' + api.card('Kebijakan dan playbook KPI DSE · Oktober 2026', t1 + pb);
+    return '<div class="card" style="margin-top:10px; border-left:6px solid var(--ij-accent);"><p class="note" style="margin:0;"><b>Full Month Oktober memakai kebijakan Oktober.</b> Perhitungan insentif per DSE ada di <a href="#/mb_ringkasan">DSE Productivity</a> pada periode ini (feed penutupan Oktober). Kebijakan bulan berikutnya: pindah periode.</p></div>' + api.card('Kebijakan dan playbook KPI DSE · Oktober 2026', t1 + pb);
   }
 
   var IJKpiNov = {
     view: function (api) {
       var kf = KF(), df = DF(), state = api.state;
-      if (!kf || !df) return api.card('KPI & Insentif November', '<p class="note">Feed belum dibangun. Jalankan <code>python3 scripts/build_kpi_nov_feed.py</code>.</p>');
+      if (!kf || !df) return api.card('KPI & Insentif', '<p class="note">Feed belum dibangun. Jalankan <code>python3 scripts/build_kpi_nov_feed.py</code>.</p>');
       if (typeof window !== 'undefined' && window.IJ_PER === 'oct') return octView(api, df);
       var tab = state.knTab || 'dse';
       var body = tab === 'booster' ? viewBooster(api, state, kf, df) : (tab === 'partner' ? viewPartner(api, state, kf, df) : (tab === 'policy' ? viewPolicy(api, state, kf) : viewDse(api, state, kf, df)));
