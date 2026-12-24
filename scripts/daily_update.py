@@ -68,7 +68,11 @@ def file_md5(path):
 def pick_visits():
     """All visit zips, copies in OneDrive_* folders folded by (name, size)."""
     seen, out = set(), []
+    held = {x.strip().lower() for x in os.environ.get("VISIT_EXCLUDE", "").split(",") if x.strip()}   # file names held out of the build (a wrong or partial export), e.g. VISIT_EXCLUDE=im3_visit_dse_202612__23_23.zip
     for p in find(VISIT_RE.pattern):
+        if os.path.basename(p).lower() in held:
+            print(f"  HELD OUT (VISIT_EXCLUDE): {os.path.basename(p)}")
+            continue
         sig = (VISIT_RE.match(os.path.basename(p)).group(1).lower(), file_md5(p))   # a renamed or copied report counts once
         if sig not in seen:
             seen.add(sig)

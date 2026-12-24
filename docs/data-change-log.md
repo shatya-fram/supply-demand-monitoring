@@ -486,3 +486,10 @@ Tooling in the same commit: ENDBAL and GA join the daily command, stale-file war
 | Scope | Source | Change |
 |---|---|---|
 | December feeds | MOBII / MOBO / SALMO 202612, PJP 18 and 22 Dec, ENDBAL 22 Dec | Cut D22; PJP 18 Dec now filled (was n/a). Earlier days unchanged (Sell-In revisions under Rp 0.7 jt). GA unchanged at D19 (no new file). PJP 16 Dec still partial. |
+
+## 24 Dec 2026: Data refresh D23 (PJP D22, GA D19)
+| Scope | Source | Change |
+|---|---|---|
+| December feeds | MOBII / MOBO / SALMO 202612, ENDBAL 23 Dec | Cut D23; earlier days unchanged (Sell-In revisions under Rp 0.1 jt). |
+| PJP | `*_23_23.zip` | Held out: the IM3 file holds 24 Dec (8,066 rows), 3ID alone would halve 23 Dec. PJP stays D22. New switch `VISIT_EXCLUDE` in `daily_update.py`. |
+| GA, KPI feed | - | GA unchanged at D19 (no new file); `kpi_nov_feed.js` left out of the commit (KPI December work in another session). |
